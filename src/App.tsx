@@ -1,4 +1,5 @@
-import { AiPreview, FrameChoices, Home, Icon, OrderPreview, Wordmark } from "./Booth";
+import { Home } from "./Home";
+import { AiPreview, FrameChoices, Icon, OrderPreview, Wordmark } from "./Booth";
 import { PhotoSelection, StickerEditor } from "./PhotoStudio";
 import { initialStep, previousFromQuantity, isAiFrame, modeFor, HAESOL_ID } from "./shared/flow";
 import { CHIIKAWA_FRAME_ID } from "./shared/chiikawaFrame";
@@ -1057,8 +1058,8 @@ export function App() {
     <div className="app-viewport">
       <main className={step === "MAIN" ? "booth home" : "booth stage"} data-step={step} aria-hidden={operatorOpen || undefined}>
         <header className="topbar">
-          <div className="brand"><Wordmark/>{step === "MAIN" && <span className="version">1.0</span>}</div>
-          {step === "MAIN" ? <h1>프레임을 선택해 주세요</h1> : <span className="mode-label">{mode.title}</span>}
+          <div className="brand"><Wordmark/></div>
+          {step === "MAIN" ? <h1>프레임을 골라주세요</h1> : <span className="mode-label">{mode.title}</span>}
           <div className="utilities">
             {step !== "MAIN" && <button onClick={goHome} aria-label="홈으로"><Icon name="home"/></button>}
             {step === "MAIN" && <button aria-label={muted ? "소리 켜기" : "소리 끄기"} onClick={() => setMuted(v => !v)}><Icon name={muted ? "mute" : "sound"}/></button>}
@@ -1089,7 +1090,7 @@ export function App() {
             </div>}
 
             {guiding && <div className="guide">
-              <img src={asset(mode.theme === "bio" ? "bh_bio_frame/image 153.png" : "Group 8.png")} alt=""/>
+              <img src={asset(mode.theme === "bio" ? "bio-camera.png" : "haesol-camera.png")} alt=""/>
               <div>
                 <h2>총 <em>{shotTotal}장</em>을 촬영해요</h2>
                 <p>카메라를 보고 포즈를 잡아주세요.<br/>한 컷마다 {COUNTDOWN_SECONDS}초를 센 뒤 자동으로 찍어요.</p>

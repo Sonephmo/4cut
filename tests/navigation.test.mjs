@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
+import { renderToStaticMarkup } from "react-dom/server";
 import { readdir, readFile } from "node:fs/promises";
 
 // Exercise the production TypeScript rules without starting a camera or a web server.
@@ -36,4 +37,21 @@ test("runtime assets contain all stickers and no retired categories", async () =
   const manifest = JSON.parse(await readFile("design/optimized-haesol/manifest.json", "utf8"));
   assert.equal(manifest.length, 35);
   assert.deepEqual((await readdir(root + "/haesol")).sort(), manifest.map(i => i.file).sort());
+});
+
+test("menu examples do not fill any real or empty photo slots", async () => {
+  const { outputFiles } = await build({
+    entryPoints: ["src/FramePreview.tsx"], bundle: true, write: false, format: "esm",
+    jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' },
+  });
+  const { FramePreview } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
+  for (const frameId of ["basic_black", "basic_white", "bh_bio_pink", "bh_bio_black"]) {
+    const markup = props => renderToStaticMarkup(FramePreview({ frameId, ...props }));
+    const example = markup({ sampleSheet: "/studio-sample.png" });
+    assert.equal(example.match(/studio-sample.png/g)?.length, 4);
+    assert.doesNotMatch(markup({}), /studio-sample/);
+    const selected = markup({ selectedShots: [{ previewUrl: "blob:my-shot" }] });
+    assert.match(selected, /blob:my-shot/);
+    assert.doesNotMatch(selected, /studio-sample/);
+  }
 });

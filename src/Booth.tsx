@@ -1,5 +1,6 @@
 import { asset } from "./design/asset";
-import { MODES, modeFor, isAiFrame, HAESOL_ID } from "./shared/flow";
+import { FramePreview } from "./FramePreview";
+import { modeFor, HAESOL_ID } from "./shared/flow";
 import { AC_FRAME } from "./shared/animalCrossingFrame";
 import { CHIIKAWA_FRAME } from "./shared/chiikawaFrame";
 import type { ChiikawaStyle } from "./shared/types";
@@ -34,54 +35,20 @@ export function Wordmark() {
   </div>;
 }
 
-function Art({ theme }: { theme: typeof MODES[number]["theme"] }) {
-  if (theme === "haesol") return <div className="hero-art" aria-hidden="true">
-    <svg className="orbit" viewBox="0 0 480 380" fill="none">
-      <path d="M22 280C-12 174 416 33 436 87C461 156 45 353 22 280Z" stroke="white" strokeOpacity=".45" strokeWidth="2.4"/>
-      <path d="M93 77Q97 111 125 114Q97 117 93 151Q89 117 61 114Q89 111 93 77M381 209Q385 234 408 237Q385 240 381 265Q377 240 354 237Q377 234 381 209" fill="#ffe470"/>
-      <path d="M124 58Q126 73 140 75Q126 77 124 92Q122 77 108 75Q122 73 124 58M409 177Q411 193 426 195Q411 197 409 213Q407 197 392 195Q407 193 409 177" fill="white"/>
-      <path d="M312 60l10-27m8 43 23-17m-14 35 26-1" stroke="#fff" strokeWidth="6" strokeLinecap="round"/>
-    </svg>
-    <img className="hero-camera" src={asset("Group 8.png")} alt=""/>
-  </div>;
-  if (theme === "basic") return <div className="prints" aria-hidden="true">
-    {["black", "white"].map(color => <img key={color} src={asset("basic-frame-" + color + ".png")} alt=""/>)}
-  </div>;
-  if (theme === "bio") return <div className="bio-art" aria-hidden="true">
-    <svg viewBox="0 0 280 135"><path d="M44 69C9 56 33 35 44 51C57 34 78 54 44 69M238 40C211 25 233 14 240 26C251 14 264 34 238 40" fill="#ff7791"/></svg>
-    <img src={asset("bh_bio_frame/image 153.png")} alt=""/>
-  </div>;
-  const forest = theme === "forest";
-  return <div className={forest ? "sample-strip" : "sample-strip with-character"} aria-hidden="true">
-    {(forest ? ["main/image-137.png", "main/image-136.png", "main/image-134.png"] :
-      ["chiikawa/sample-1.png", "chiikawa/sample-3.png"]).map(src =>
-      <span key={src}><img src={asset(src)} alt=""/></span>)}
-    {!forest && <img className="bunny" src={asset("chiikawa/card-character-left.png")} alt=""/>}
-  </div>;
-}
-
-export function Home({ onSelect }: { onSelect: (id: string) => void }) {
-  return <section className="menu" aria-label="프레임 선택">
-    {MODES.map(({ id, title, description, theme }) =>
-      <button key={id} className={"tile tile-" + theme} onClick={() => onSelect(id)} aria-label={title}>
-        <span className="tile-text">
-          <strong>{title}{isAiFrame(id) && <small><Icon name="sparkle"/> AI</small>}</strong>
-          <span>{description}</span>
-        </span>
-        <span className="tile-arrow"><Icon name="arrow"/></span>
-        <Art theme={theme}/>
-      </button>)}
-  </section>;
+export function SamplePrint({ frameId }: { frameId: string }) {
+  return <span className="sample-print">
+    <FramePreview frameId={frameId} sampleSheet={asset("studio-sample.png")}/>
+  </span>;
 }
 
 const choices = {
   basic: [
-    { id: "basic_black", label: "블랙", src: "basic-frame-black.png" },
-    { id: "basic_white", label: "화이트", src: "basic-frame-white.png" },
+    { id: "basic_black", label: "블랙" },
+    { id: "basic_white", label: "화이트" },
   ],
   bio: [
-    { id: "bh_bio_black", label: "블랙", src: "bh_bio_frame/image 160.png" },
-    { id: "bh_bio_pink", label: "핑크", src: "bh_bio_frame/image 161.png" },
+    { id: "bh_bio_black", label: "블랙" },
+    { id: "bh_bio_pink", label: "핑크" },
   ],
   chiikawa: [
     { id: "human", label: "사람형", src: "chiikawa/sample-1.png" },
@@ -95,22 +62,24 @@ export function FrameChoices({ frameId, style, onChange }: {
   const { theme } = modeFor(frameId);
   if (theme !== "basic" && theme !== "bio" && theme !== "chiikawa") return null;
   return <div className="choice-list">
-    {choices[theme].map(option => <button key={option.id}
+    {choices[theme].map(option => <button key={option.id} aria-label={option.label}
       aria-pressed={option.id === (theme === "chiikawa" ? style : frameId)}
       onClick={() => onChange(option.id)}>
-      <span className="choice-photo"><img src={asset(option.src)} alt=""/></span>
-      <span className="choice-label">{option.label}</span>
-      <span className="choice-check"><Icon name="check"/></span>
+      <span aria-hidden="true" className="choice-photo">
+        {"src" in option ? <img src={asset(option.src)} alt=""/> : <SamplePrint frameId={option.id}/>}
+      </span>
+      <span className="choice-label"><span className="choice-check"><Icon name="check"/></span>{option.label}</span>
     </button>)}
   </div>;
 }
 
 export function OrderPreview({ frameId, style }: { frameId: string; style: ChiikawaStyle }) {
   const { theme, title } = modeFor(frameId);
-  const photo = theme === "forest" ? "main/image-136.png" : theme === "haesol" ? "Group 8.png" :
-    choices[theme].find(o => o.id === (theme === "chiikawa" ? style : frameId))?.src;
+  const illustration = theme === "forest" ? "main/image-136.png" :
+    theme === "chiikawa" ? choices.chiikawa.find(o => o.id === style)?.src :
+    theme === "haesol" ? "haesol-camera.png" : undefined;
   return <div className={"order-preview tile-" + theme}>
-    {photo && <img src={asset(photo)} alt={title + " 예시"}/>}
+    {illustration ? <img src={asset(illustration)} alt={title + " 예시"}/> : <SamplePrint frameId={frameId}/>}
     <strong>{title}</strong>
     {frameId === HAESOL_ID && <span>촬영 후 색과 스티커를 골라요</span>}
   </div>;

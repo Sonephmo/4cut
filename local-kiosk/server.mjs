@@ -93,9 +93,9 @@ export async function createKioskServer(options = {}) {
   }
   function validUuid(value) { if (!uuidPattern.test(value)) throw new Error('INVALID_SESSION'); return value; }
   function validCopies(value) { if (!Number.isInteger(value) || value < 1 || value > 99) throw new Error('INVALID_COPIES'); return value; }
-  async function sendFile(response, file, contentType) {
+  async function sendFile(response, file, contentType, cacheControl = 'no-store') {
     const buffer = await fs.readFile(file);
-    response.writeHead(200, { 'Content-Type': contentType || mime[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    response.writeHead(200, { 'Content-Type': contentType || mime[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': cacheControl, 'X-Content-Type-Options': 'nosniff' });
     response.end(buffer);
   }
   function safePath(root, relative) {
@@ -276,7 +276,9 @@ export async function createKioskServer(options = {}) {
       if (method !== 'GET') return json(response, 405, { error: 'METHOD_NOT_ALLOWED' });
       const relative = decodeURIComponent(route === '/' ? '/index.html' : route);
       const file = safePath(webDir, '.' + relative);
-      return await sendFile(response, file);
+      // Only bundled design files may be cached. All session and camera routes use no-store.
+      const stock = file.startsWith(path.join(webDir, 'design-assets') + path.sep);
+      return await sendFile(response, file, undefined, stock ? 'private, max-age=300' : 'no-store');
     } catch (error) {
       if (response.headersSent) return response.end();
       const status = error.code === 'ENOENT' ? 404 : /OPERATOR_LOGIN/.test(error.message) ? 401 : /INVALID|REQUIRED|UNCERTAIN|BUSY|SUBMITTING|NOT_FAILED/.test(error.message) ? 409 : 500;

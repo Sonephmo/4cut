@@ -58,7 +58,9 @@ test('simultaneous capture retries fire one shutter and preserve the original by
   const responses = await Promise.all([b.api(route,'POST',{}),b.api(route,'POST',{})]);
   assert.deepEqual(responses.map(r=>r.status), [200,200]);
   assert.equal(b.shutterCount(),1);
-  const original = await (await b.api(`/api/sessions/${b.session.uuid}/shots/0/original`)).arrayBuffer();
+  const shot = await b.api(`/api/sessions/${b.session.uuid}/shots/0/original`);
+  assert.equal(shot.headers.get('cache-control'), 'no-store');
+  const original = await shot.arrayBuffer();
   assert.deepEqual(Buffer.from(original),jpeg);
   assert.equal((await b.api(route,'POST',{})).status,200);
   assert.equal(b.shutterCount(),1);
@@ -127,6 +129,19 @@ test('operator PIN is generated once per installation and may be overridden with
   assert.equal(await loadOperatorPin(directory), TEST_OPERATOR_PIN);
   await fs.writeFile(file, '\n');
   await assert.rejects(loadOperatorPin(directory), /operator-pin.txt/);
+});
+
+test('only bundled design assets are cached between menu visits', async t => {
+  const webDir = path.join(root, crypto.randomUUID(), 'dist-kiosk');
+  await fs.mkdir(path.join(webDir, 'design-assets'), { recursive: true });
+  await fs.writeFile(path.join(webDir, 'design-assets', 'poster.png'), png);
+  await fs.writeFile(path.join(webDir, 'index.html'), 'test');
+  const b = await booth(t, { webDir });
+  const poster = await b.api('/design-assets/poster.png');
+  assert.equal(poster.status, 200);
+  assert.equal(poster.headers.get('cache-control'), 'private, max-age=300');
+  assert.equal((await b.api('/')).headers.get('cache-control'), 'no-store');
+  assert.equal((await b.api('/api/health')).headers.get('cache-control'), 'no-store');
 });
 
 test('static assets serve WOFF2 fonts and keep the operator PIN outside the web root', async t => {

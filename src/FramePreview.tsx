@@ -1,10 +1,14 @@
 import { BASIC_FRAME, BIO_FRAME, FRAME_DATA, bioFrameSrc } from "./lib/composeCanvas";
 import type { Shot } from "./shared/types";
 
-type Props = { frameId: string; selectedShots?: Shot[] };
+// Example sheets are confined to the menu. Capture and editing always use real shots.
+type Props = { frameId: string } & (
+  | { selectedShots?: Shot[]; sampleSheet?: never }
+  | { selectedShots?: never; sampleSheet: string }
+);
 
 /** 인화지 좌표는 합성기와 공유하고 화면에 맞춰 SVG 전체를 확대·축소한다. */
-export function FramePreview({ frameId, selectedShots = [] }: Props) {
+export function FramePreview({ frameId, selectedShots = [], sampleSheet }: Props) {
   const bio = frameId.startsWith("bh_bio");
   const { width, height, slots } = bio ? BIO_FRAME : BASIC_FRAME;
   const { quote, brand, brandText } = BASIC_FRAME;
@@ -12,9 +16,18 @@ export function FramePreview({ frameId, selectedShots = [] }: Props) {
 
   return (
     <svg viewBox={`0 0 ${width} ${height}`} width="100%" style={{ display: "block" }}
-      role="img" aria-label="인쇄 미리보기">
+      role="img" aria-label={sampleSheet ? "프레임 예시" : "인쇄 미리보기"}>
       <rect width={width} height={height} fill={bio ? "#fff" : info.bgColor} />
       {slots.map(({ x, y, w, h }, index) => {
+        if (sampleSheet) {
+          // Each quadrant of the edge-to-edge contact sheet is one pose.
+          const left = (index % 2) * 100 + 2;
+          const top = Math.floor(index / 2) * 100 + 2;
+          return <svg key={index} x={x} y={y} width={w} height={h}
+            viewBox={[left, top, 96, 96].join(" ")} overflow="hidden" preserveAspectRatio="xMidYMid slice">
+            <image href={sampleSheet} width="200" height="200" preserveAspectRatio="none"/>
+          </svg>;
+        }
         const photo = selectedShots[index]?.previewUrl;
         return photo ? (
           <image key={index} href={photo} x={x} y={y} width={w} height={h}
