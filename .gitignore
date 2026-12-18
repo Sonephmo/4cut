@@ -1,0 +1,13 @@
+.env
+.env.*
+api.example
+.claude/
+.vercel/
+node_modules/
+__pycache__/
+*.py[cod]
+dist/
+release/
+outputs/
+*.exe
+.DS_Store

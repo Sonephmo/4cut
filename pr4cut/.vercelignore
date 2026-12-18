@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-electron/
+release/
+printer-app/
+design/tsx design/
+build/
+.env*
+.vercel/
+api.example
+.claude/
+tests/
