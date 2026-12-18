@@ -1,105 +1,24 @@
-import { HomecomingBackdrop, HomecomingStyleSelect, HomecomingPhotoSelect } from "./HomecomingFrame";
-import { isHomecomingFrame } from "./shared/homecomingFrames";
-import { PocheonBackdrop, PocheonFrame, PocheonStyleSelect } from "./PocheonFrame";
-import { isPocheonFrame, getPocheonFrame } from "./shared/pocheonFrames";
-import { composePocheonPrint } from "./lib/composeCanvas";
+import { AiPreview, FrameChoices, Home, Icon, OrderPreview, Wordmark } from "./Booth";
+import { PhotoSelection, StickerEditor } from "./PhotoStudio";
+import { initialStep, previousFromQuantity, isAiFrame, modeFor, HAESOL_ID } from "./shared/flow";
+import { CHIIKAWA_FRAME_ID } from "./shared/chiikawaFrame";
 import { captureCameraFrame } from "./lib/captureFrame";
-import { ChiikawaFrame } from "./ChiikawaFrame";
-import { ChiikawaStyleSelect } from "./ChiikawaStyleSelect";
-import { CHIIKAWA_FRAME_ID, CHIIKAWA_FRAME } from "./shared/chiikawaFrame";
-import { AC_FRAME } from "./shared/animalCrossingFrame";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { asset } from "./design/asset";
-import { FramePreview } from "./FramePreview";
-import { composeHomecomingPrint, composeChiikawaPrint, composeAnimalCrossingPrint, composeBioPrint, composeFinalImageBlob } from "./lib/composeCanvas";
+import { composeChiikawaPrint, composeAnimalCrossingPrint, composeBioPrint, composeFinalImageBlob } from "./lib/composeCanvas";
 import { transformAnimalCrossingImage } from "./lib/acImageTransform";
+import { hasWebAiKey, setWebAiKey } from "./lib/falClient";
 import { startAudioCountdown } from "./lib/audioCountdown";
 import { getSupabase, getSavedSupabaseConfig, saveSupabaseConfig } from "./lib/supabaseClient";
+import { isLocalKiosk, connectLocalCamera, captureLocalOriginal, printLocalImage, getLocalHealth, type LocalHealth } from "./lib/localKiosk";
 import type { AppStep, ChiikawaStyle, JobSnapshot, Session, Shot, StickerPlacement } from "./shared/types";
 
 const SHOT_TOTAL = 6;
 const SELECT_TOTAL = 4;
-const SHOT_TOTAL_DEFAULT = 6;
-const SELECT_TOTAL_DEFAULT = 4;
-/** 동물의 숲 모드 */
 const SHOT_TOTAL_AC = 3;
 const SELECT_TOTAL_AC = 1;
-const FRAME_ID_AC = "ac_동숲";
-/** BH Bio 모드 */
-const SHOT_TOTAL_BIO = 6;
-const SELECT_TOTAL_BIO = 4;
-
-function isAiFrame(fid: string): boolean {
-  return fid.startsWith("ac_") || fid === CHIIKAWA_FRAME_ID;
-}
-
 const COUNTDOWN_SECONDS = 5;
 const GAP_SECONDS = 2;
-
-/** DESIGN 화면 컬러 팔레트 (Figma 279:120 배치 순서, 2행×7열) */
-const COLOR_OPTIONS = [
-  // Row 1
-  { key: "color_FFFFFF", label: "화이트",   bgColor: "#FFFFFF" },
-  { key: "color_F3EBD5", label: "크림",     bgColor: "#F3EBD5" },
-  { key: "color_FF8C8F", label: "핑크",     bgColor: "#FF8C8F" },
-  { key: "color_C8FD9A", label: "라임",     bgColor: "#C8FD9A" },
-  { key: "color_EAAAFF", label: "라벤더",   bgColor: "#EAAAFF" },
-  { key: "color_FFFF94", label: "옐로우",   bgColor: "#FFFF94" },
-  { key: "color_83BEFE", label: "스카이",   bgColor: "#83BEFE" },
-  // Row 2
-  { key: "color_000000", label: "블랙",     bgColor: "#000000" },
-  { key: "color_5C5C5C", label: "그레이",   bgColor: "#5C5C5C" },
-  { key: "color_C10000", label: "레드",     bgColor: "#C10000" },
-  { key: "color_63CA7D", label: "그린",     bgColor: "#63CA7D" },
-  { key: "color_9F8EFF", label: "바이올렛", bgColor: "#9F8EFF" },
-  { key: "color_FFCF8B", label: "피치",     bgColor: "#FFCF8B" },
-  { key: "color_5656FF", label: "블루",     bgColor: "#5656FF" },
-] as const;
-
-/** DESIGN 화면 스티커 팔레트 (Figma 279:120 배치 순서, 3행×12열) */
-const STICKER_OPTIONS: Array<{ src: string; w: number; h: number }> = [
-  // Row 1
-  { src: "haesol/mc_6.svg",      w: 48, h: 48 },
-  { src: "haesol/mc_6-1.svg",    w: 48, h: 48 },
-  { src: "haesol/mc_6-2.svg",    w: 48, h: 48 },
-  { src: "haesol/mc_6-3.svg",    w: 48, h: 48 },
-  { src: "haesol/mc_6-4.svg",    w: 48, h: 48 },
-  { src: "haesol/mc_6-5.svg",    w: 48, h: 48 },
-  { src: "haesol/image 108.svg", w: 48, h: 48 },
-  { src: "haesol/image 113.svg", w: 48, h: 48 },
-  { src: "haesol/nurse_8.svg",   w: 48, h: 48 },
-  { src: "haesol/nurse_8-1.svg", w: 48, h: 48 },
-  { src: "haesol/세유1.svg",     w: 48, h: 48 },
-  { src: "haesol/DH_4.svg",      w: 48, h: 48 },
-  // Row 2
-  { src: "haesol/AI_3.svg",      w: 48, h: 48 },
-  { src: "haesol/AI_2.svg",      w: 48, h: 48 },
-  { src: "haesol/AI_5.svg",      w: 48, h: 48 },
-  { src: "haesol/AI_1.svg",      w: 48, h: 48 },
-  { src: "haesol/AI_7.svg",      w: 48, h: 48 },
-  { src: "haesol/image 110.svg", w: 48, h: 48 },
-  { src: "haesol/image 111.svg", w: 48, h: 48 },
-  { src: "haesol/image 109.svg", w: 48, h: 48 },
-  { src: "haesol/nurse_7.svg",   w: 48, h: 48 },
-  { src: "haesol/nurse_8-2.svg", w: 48, h: 48 },
-  { src: "haesol/세유2.svg",     w: 48, h: 48 },
-  // Row 3
-  { src: "haesol/상심2.svg",     w: 48, h: 48 },
-  { src: "haesol/경영1.svg",     w: 48, h: 48 },
-  { src: "haesol/경영2.svg",     w: 48, h: 48 },
-  { src: "haesol/디보1.svg",     w: 48, h: 48 },
-  { src: "haesol/바식2.svg",     w: 48, h: 48 },
-  { src: "haesol/바식1.svg",     w: 48, h: 48 },
-  { src: "haesol/시스템2.svg",   w: 48, h: 48 },
-  { src: "haesol/시스템1.svg",   w: 48, h: 48 },
-  { src: "haesol/약학1.svg",     w: 48, h: 48 },
-  { src: "haesol/data_2.svg",    w: 48, h: 48 },
-  { src: "haesol/data_7.svg",    w: 48, h: 48 },
-  { src: "haesol/약학2.svg",     w: 48, h: 48 },
-];
-
-/** DESIGN 화면 프리뷰 표시 스케일: 534px / 287px */
-const DESIGN_PREVIEW_SCALE = 534 / 287;
 
 function createShots(total: number): Shot[] {
   return Array.from({ length: total }, (_, index) => ({
@@ -135,7 +54,7 @@ export function App() {
   const [currentShot, setCurrentShot] = useState(0);
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
   const [gap, setGap] = useState(GAP_SECONDS);
-  const [shootingPhase, setShootingPhase] = useState<"idle" | "countdown" | "capturing" | "gap">(
+  const [shootingPhase, setShootingPhase] = useState<"idle" | "countdown" | "capturing" | "gap" | "error">(
     "idle"
   );
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -154,6 +73,7 @@ export function App() {
   const [operatorUnlocked, setOperatorUnlocked] = useState(false);
   const [operatorPinInput, setOperatorPinInput] = useState("");
   const [operatorError, setOperatorError] = useState<string | null>(null);
+  const [webAiReady, setWebAiReady] = useState(hasWebAiKey);
   const [sbUrlInput, setSbUrlInput] = useState("");
   const [sbKeyInput, setSbKeyInput] = useState("");
   const [sbSaveMsg, setSbSaveMsg] = useState<string | null>(null);
@@ -167,7 +87,7 @@ export function App() {
   const [selectedPrinter, setSelectedPrinter] = useState<string>("");
   const [displays, setDisplays] = useState<Array<{ index: number; label: string; width: number; height: number }>>([]);
   const [selectedDisplay, setSelectedDisplay] = useState<number>(0);
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(true);
+  const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement);
   const [failedJobs, setFailedJobs] = useState<
     Array<{
       uuid: string;
@@ -179,6 +99,15 @@ export function App() {
     }>
   >([]);
   const [opsMessage, setOpsMessage] = useState<string | null>(null);
+  const [localHealth, setLocalHealth] = useState<LocalHealth | null>(null);
+  const [localLiveview, setLocalLiveview] = useState<string | null>(null);
+  const capturePromisesRef = useRef(new Map<string, Promise<void>>());
+  const retryCaptureRef = useRef(false);
+  const printSubmittingRef = useRef(false);
+  const shootingStartingRef = useRef(false);
+  useEffect(() => {
+    if (isLocalKiosk) void getLocalHealth().then(setLocalHealth).catch(() => undefined);
+  }, []);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -186,10 +115,18 @@ export function App() {
   const countdownSoundRef = useRef<HTMLAudioElement | null>(null);
   const shutterSoundRef = useRef<HTMLAudioElement | null>(null);
 
-  /** DESIGN 화면: 드래그용 */
-  const designPreviewRef = useRef<HTMLDivElement | null>(null);
-  const dragActiveRef    = useRef(false);
-  const dragOffsetRef    = useRef({ ox: 0, oy: 0 });
+  const [connecting, setConnecting] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const ai = isAiFrame(frameId);
+  const shotTotal = ai ? SHOT_TOTAL_AC : SHOT_TOTAL;
+  const selectTotal = ai ? SELECT_TOTAL_AC : SELECT_TOTAL;
+  const isChiikawa = frameId === CHIIKAWA_FRAME_ID;
+  const mode = modeFor(frameId);
+
+  useEffect(() => {
+    if (countdownSoundRef.current) countdownSoundRef.current.muted = muted;
+    if (shutterSoundRef.current) shutterSoundRef.current.muted = muted;
+  }, [muted]);
 
   const selectedCount = useMemo(
     () => shots.filter((s) => s.selectedOrder !== null).length,
@@ -209,6 +146,17 @@ export function App() {
   );
 
   const ensureCamera = async () => {
+    if (isLocalKiosk) {
+      try {
+        await connectLocalCamera();
+        setLocalHealth(await getLocalHealth());
+        setCameraError(null);
+        return true;
+      } catch (error) {
+        setCameraError(error instanceof Error ? error.message : "소니 카메라를 연결할 수 없습니다.");
+        return false;
+      }
+    }
     if (streamRef.current) {
       return true;
     }
@@ -247,12 +195,38 @@ export function App() {
   };
 
   const captureAndStoreShot = async (shotIndex: number) => {
+    if (isLocalKiosk) {
+      if (!session) throw new Error("SESSION_REQUIRED");
+      const key = `${session.uuid}/${shotIndex}`;
+      if (!capturePromisesRef.current.has(key)) {
+        const retry = retryCaptureRef.current;
+        retryCaptureRef.current = false;
+        const capture = (async () => {
+          const original = await captureLocalOriginal(session.uuid, shotIndex, retry);
+          const response = await fetch(original.originalUrl);
+          if (!response.ok) throw new Error("ORIGINAL_DOWNLOAD_FAILED");
+          const image = await createImageBitmap(await response.blob());
+          let canvas: HTMLCanvasElement;
+          try { canvas = captureCameraFrame(image, image.width, image.height, 2400); }
+          finally { image.close(); }
+          const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("PREVIEW_FAILED")), "image/jpeg", 0.96));
+          const previewUrl = URL.createObjectURL(blob);
+          setLastCapturedUrl(previewUrl);
+          setShots(previous => previous.map(shot => shot.index === shotIndex
+            ? { ...shot, captured: true, previewUrl, localPath: original.original }
+            : shot));
+        })();
+        capturePromisesRef.current.set(key, capture);
+        void capture.catch(() => capturePromisesRef.current.delete(key));
+      }
+      return capturePromisesRef.current.get(key)!;
+    }
     const video = videoRef.current;
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
       throw new Error("VIDEO_NOT_READY");
     }
 
-    const canvas = captureCameraFrame(video, video.videoWidth, video.videoHeight, frameId);
+    const canvas = captureCameraFrame(video, video.videoWidth, video.videoHeight);
 
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
@@ -304,7 +278,7 @@ export function App() {
 
   const toggleShot = (index: number) => {
     setShots((prev) => {
-      const selectCap = isAiFrame(frameId) ? SELECT_TOTAL_AC : frameId.startsWith("bh_bio") ? SELECT_TOTAL_BIO : SELECT_TOTAL_DEFAULT;
+      const selectCap = selectTotal;
       const next = prev.map((s) => ({ ...s }));
       const target = next[index];
       if (!target || !target.captured) {
@@ -337,49 +311,41 @@ export function App() {
     });
   };
 
-  const goToFrameConfirm = () => {
-    setStep("FRAME_CONFIRM");
+  const chooseMode = (id: string) => {
+    setFrameId(id);
+    setStep(initialStep(id));
   };
 
-  const startSession = async (overrideFrameId?: string) => {
-    const fid = overrideFrameId ?? frameId;
-    try {
-      if (window.kioskApi?.createSession) {
-        const created = await window.kioskApi.createSession({ frameId: fid, copies });
-        setSession(created);
-      } else {
-        setSession({
-          uuid: crypto.randomUUID(),
-          frameId: fid,
-          copies,
-          createdAt: new Date().toISOString()
-        });
-      }
-    } catch {
-      setSession({
-        uuid: crypto.randomUUID(),
-        frameId: fid,
-        copies,
-        createdAt: new Date().toISOString()
-      });
-    }
-    if (isAiFrame(fid)) {
-      setShots(createShots(SHOT_TOTAL_AC));
-    } else if (fid.startsWith("bh_bio")) {
-      setShots(createShots(SHOT_TOTAL_BIO));
-    } else {
-      setShots(createShots(SHOT_TOTAL_DEFAULT));
-    }
-    setStep("QUANTITY");
+  const previousQuantity = () => {
+    const target = previousFromQuantity(frameId);
+    if (target === "MAIN") resetFlow();
+    else setStep(target);
   };
 
   const startShooting = async () => {
-    const ok = await ensureCamera();
-    if (!ok) {
+    if (shootingStartingRef.current) return;
+    shootingStartingRef.current = true;
+    setConnecting(true);
+    try {
+      if (!await ensureCamera()) return;
+      // Create exactly one session per shoot, with the final frame and copy count.
+      const next = window.kioskApi?.createSession
+        ? await window.kioskApi.createSession({ frameId, copies })
+        : { uuid: crypto.randomUUID(), frameId, copies, createdAt: new Date().toISOString() };
+      setSession(next);
+    } catch (error) {
+      stopCamera();
+      setCameraError(error instanceof Error ? error.message : "촬영을 준비할 수 없어요. 다시 시도해 주세요.");
       return;
+    } finally {
+      shootingStartingRef.current = false;
+      setConnecting(false);
     }
     revokeShotUrls(shotsRef.current);
-    setShots(createShots(isAiFrame(frameId) ? SHOT_TOTAL_AC : SHOT_TOTAL_DEFAULT));
+    capturePromisesRef.current.clear();
+    retryCaptureRef.current = false;
+    setShots(createShots(shotTotal));
+    setDesignColor("");
     setLastCapturedUrl(null);
     setShowFlash(false);
     setCommittedStickers([]);
@@ -395,11 +361,7 @@ export function App() {
     setShootingPhase("countdown");
   };
 
-  const startJob = async (
-    overrideFrameId?: string,
-    overrideCommittedStickers?: StickerPlacement[],
-    overrideActiveSticker?: StickerPlacement | null
-  ) => {
+  const startJob = async (overrideFrameId?: string) => {
     if (!session) {
       return;
     }
@@ -408,19 +370,13 @@ export function App() {
       return;
     }
     const effectiveFrameId = overrideFrameId ?? frameId;
-    const allStickers: StickerPlacement[] = [
-      ...(overrideCommittedStickers ?? committedStickers),
-      ...((overrideActiveSticker !== undefined ? overrideActiveSticker : activeSticker) ? [(overrideActiveSticker !== undefined ? overrideActiveSticker : activeSticker)!] : []),
-    ];
+    const allStickers = activeSticker ? [...committedStickers, activeSticker] : committedStickers;
 
-    const supabase = getSupabase();
-    console.log("[startJob] supabase 클라이언트:", supabase ? "✅ 연결됨" : "❌ 없음 (Electron 경로)");
-    console.log("[startJob] session.uuid:", session.uuid);
-    console.log("[startJob] effectiveFrameId:", effectiveFrameId);
-    console.log("[startJob] allStickers:", allStickers);
-    if (supabase) {
+    const supabase = isLocalKiosk ? null : getSupabase();
+
+    if (isLocalKiosk || supabase) {
       const urls = selectedShots.map((s) => s.previewUrl).filter((u): u is string => !!u);
-      console.log("[startJob] previewUrl 수:", urls.length, "| 필요:", SELECT_TOTAL);
+
       if (urls.length !== SELECT_TOTAL) {
         console.error("[startJob] ❌ 사진 URL 부족 → SHOT_NOT_FOUND");
         setJob({
@@ -432,23 +388,27 @@ export function App() {
         setStep("PRINTING");
         return;
       }
+      if (isLocalKiosk && printSubmittingRef.current) return;
+      if (isLocalKiosk) printSubmittingRef.current = true;
       try {
         setStep("LOADING");
         setLoadingText("사진을 합성하고 있어요…");
         setJob({ uuid: session.uuid, status: "COMPOSING", progress: 10 });
 
-        console.log("[startJob] 1️⃣ 이미지 합성 시작...");
-        const blob = isPocheonFrame(effectiveFrameId)
-          ? await composePocheonPrint(urls, effectiveFrameId)
-          : isHomecomingFrame(effectiveFrameId)
-          ? await composeHomecomingPrint(urls, effectiveFrameId)
-          : effectiveFrameId.startsWith("bh_bio")
+        const blob = effectiveFrameId.startsWith("bh_bio")
           ? await composeBioPrint(urls, effectiveFrameId as "bh_bio_black" | "bh_bio_pink")
           : await composeFinalImageBlob(urls, effectiveFrameId, allStickers);
-        console.log("[startJob] ✅ 이미지 합성 완료 | blob size:", blob.size, "bytes | type:", blob.type);
+
+        if (isLocalKiosk) {
+          await printLocalImage(session.uuid, copies, blob);
+          setPrintJobFilePath(null);
+          setJob({ uuid: session.uuid, status: "QUEUED", progress: 45 });
+          setJobActive(true);
+          return;
+        }
+        if (!supabase) throw new Error("SUPABASE_NOT_CONFIGURED");
 
         const filePath = `${session.uuid}.png`;
-        console.log("[startJob] 2️⃣ Storage 업로드 시작... filePath:", filePath);
 
         const { data: upData, error: upErr } = await supabase.storage.from("photos").upload(filePath, blob, {
           contentType: "image/png",
@@ -458,9 +418,7 @@ export function App() {
           console.error("[startJob] ❌ Storage 업로드 실패:", upErr.message, upErr);
           throw upErr;
         }
-        console.log("[startJob] ✅ Storage 업로드 완료:", upData);
 
-        console.log("[startJob] 3️⃣ print_jobs INSERT 시작...", { file_path: filePath, copies, status: "pending" });
         const { data: insData, error: insErr } = await supabase.from("print_jobs").insert({
           file_path: filePath,
           copies,
@@ -470,13 +428,12 @@ export function App() {
           console.error("[startJob] ❌ print_jobs INSERT 실패:", insErr.message, insErr);
           throw insErr;
         }
-        console.log("[startJob] ✅ print_jobs INSERT 성공:", insData);
 
         setPrintJobFilePath(filePath);
         setLoadingText("업로드 완료. 인쇄를 준비하고 있어요…");
         setJob({ uuid: session.uuid, status: "QUEUED", progress: 30 });
         setJobActive(true);
-        console.log("[startJob] ✅ 잡 등록 완료 → 폴링 시작");
+
       } catch (e) {
         console.error("[startJob] ❌ 전체 오류:", e);
         setJob({
@@ -487,11 +444,13 @@ export function App() {
         });
         setStep("PRINTING");
         setJobActive(false);
+      } finally {
+        printSubmittingRef.current = false;
       }
       return;
     }
 
-    if (!isHomecomingFrame(effectiveFrameId) && !isPocheonFrame(effectiveFrameId) && window.kioskApi?.startJob) {
+    if (window.kioskApi?.startJob) {
       try {
         await window.kioskApi.startJob({
           uuid: session.uuid,
@@ -541,7 +500,7 @@ export function App() {
     setLoadingText(frameId === CHIIKAWA_FRAME_ID ? "치이카와 스타일로 변환 중…" : "동물의 숲 스타일로 변환 중…");
     setJob({ uuid: session.uuid, status: "COMPOSING", progress: 5 });
     try {
-      const outUrl = await transformAnimalCrossingImage(shot.previewUrl, frameId === CHIIKAWA_FRAME_ID ? "chiikawa" : "ac", chiikawaStyle);
+      const outUrl = await transformAnimalCrossingImage(shot.previewUrl, frameId === CHIIKAWA_FRAME_ID ? "chiikawa" : "ac", chiikawaStyle, session.uuid);
       /** blob: URL 중복 선택 시 새 탭 문제 방지: 이전 동숲 결과만 해제 */
       if (transformedImageUrl?.startsWith("blob:")) {
         URL.revokeObjectURL(transformedImageUrl);
@@ -550,8 +509,8 @@ export function App() {
       setJob({ uuid: session.uuid, status: "QUEUED", progress: 35 });
 
       /** 인쇄 준비(합성 + Supabase 업로드)를 백그라운드에서 미리 시작 */
-      const supabase = getSupabase();
-      if (supabase && session) {
+      const supabase = isLocalKiosk ? null : getSupabase();
+      if (!isLocalKiosk && supabase && session) {
         const sid = session.uuid;
         acPrintReadyRef.current = (async () => {
           const blob = await (frameId === CHIIKAWA_FRAME_ID ? composeChiikawaPrint : composeAnimalCrossingPrint)(outUrl);
@@ -580,7 +539,24 @@ export function App() {
     if (!session || !transformedImageUrl) {
       return;
     }
-    const supabase = getSupabase();
+    if (isLocalKiosk) {
+      if (printSubmittingRef.current) return;
+      printSubmittingRef.current = true;
+      setStep("LOADING");
+      setLoadingText("인쇄용 이미지를 준비하고 있어요…");
+      try {
+        const blob = await (frameId === CHIIKAWA_FRAME_ID ? composeChiikawaPrint : composeAnimalCrossingPrint)(transformedImageUrl);
+        await printLocalImage(session.uuid, copies, blob);
+        setPrintJobFilePath(null);
+        setJob({ uuid: session.uuid, status: "QUEUED", progress: 45 });
+        setJobActive(true);
+      } catch (error) {
+        setJob({ uuid: session.uuid, status: "FAILED_PRINT", progress: 100, errorMessage: String(error) });
+        setStep("PRINTING");
+      } finally { printSubmittingRef.current = false; }
+      return;
+    }
+    const supabase = isLocalKiosk ? null : getSupabase();
     if (!supabase) {
       setJob({
         uuid: session.uuid,
@@ -642,6 +618,8 @@ export function App() {
     setTransformedImageUrl(null);
     setAcTransformError(null);
     acPrintReadyRef.current = null;
+    capturePromisesRef.current.clear();
+    retryCaptureRef.current = false;
     revokeShotUrls(shots);
     setStep("MAIN");
     setFrameId("basic_001");
@@ -667,7 +645,7 @@ export function App() {
   };
 
   const goHome = () => {
-    const busy = step === "SHOOTING" || step === "AC_SHOOTING" ||
+    const busy = connecting || step === "SHOOTING" || step === "AC_SHOOTING" ||
       step === "LOADING" || step === "AC_TRANSFORMING" || step === "PRINTING";
     if (busy) {
       const message = step === "PRINTING" || step === "LOADING"
@@ -675,6 +653,7 @@ export function App() {
         : "진행 중인 촬영·변환을 종료하고 홈으로 이동할까요?";
       if (!window.confirm(message)) return;
     }
+    if (!busy) { resetFlow(); return; }
     stopCamera();
     // Discard pending async callbacks so they cannot reopen an old session.
     window.location.reload();
@@ -686,6 +665,7 @@ export function App() {
     setOperatorPinInput("");
     setOperatorError(null);
     setSbSaveMsg(null);
+    if (isLocalKiosk) setLocalHealth(await getLocalHealth().catch(() => null));
     const saved = getSavedSupabaseConfig();
     setSbUrlInput(saved.url);
     setSbKeyInput(saved.anonKey);
@@ -735,11 +715,11 @@ export function App() {
     }
   };
 
-  const WEB_OPERATOR_PIN = "6875";
+  const WEB_OPERATOR_PIN = import.meta.env.VITE_OPERATOR_PIN;
 
   const submitOperatorPin = async () => {
     if (!window.kioskApi?.verifyOperatorPin) {
-      // 웹 모드 — 하드코딩 PIN으로 인증
+      if (!WEB_OPERATOR_PIN) { setOperatorError("웹 운영자 PIN을 먼저 설정해 주세요."); return; }
       if (operatorPinInput !== WEB_OPERATOR_PIN) {
         setOperatorError("PIN이 올바르지 않습니다.");
         return;
@@ -770,6 +750,30 @@ export function App() {
     if (step !== "SHOOTING" && step !== "AC_SHOOTING") {
       stopCamera();
     }
+  }, [step]);
+
+  useEffect(() => {
+    if (!isLocalKiosk || (step !== "SHOOTING" && step !== "AC_SHOOTING")) return;
+    let cancelled = false;
+    let currentUrl: string | null = null;
+    let timer = 0;
+    const frame = async () => {
+      try {
+        const response = await fetch(`/api/camera/live.jpg?t=${Date.now()}`);
+        if (response.ok) {
+          const url = URL.createObjectURL(await response.blob());
+          if (cancelled) URL.revokeObjectURL(url);
+          else {
+            if (currentUrl) URL.revokeObjectURL(currentUrl);
+            currentUrl = url;
+            setLocalLiveview(url);
+          }
+        }
+      } catch { /* A shutter/download temporarily pauses SDK live view. */ }
+      if (!cancelled) timer = window.setTimeout(frame, 120);
+    };
+    void frame();
+    return () => { cancelled = true; window.clearTimeout(timer); if (currentUrl) URL.revokeObjectURL(currentUrl); setLocalLiveview(null); };
   }, [step]);
 
   useEffect(() => {
@@ -844,6 +848,7 @@ export function App() {
       }
       return () => window.clearTimeout(t);
     }
+    setShowFlash(false);
   }, [shootingPhase, frameId]);
 
   useEffect(() => {
@@ -851,7 +856,7 @@ export function App() {
       return;
     }
 
-    const shotCap = isAiFrame(frameId) ? SHOT_TOTAL_AC : frameId.startsWith("bh_bio") ? SHOT_TOTAL_BIO : SHOT_TOTAL_DEFAULT;
+    const shotCap = shotTotal;
     const selectStep: AppStep = isAiFrame(frameId) ? "AC_SELECT" : "SELECT";
 
     if (shootingPhase === "countdown") {
@@ -872,8 +877,10 @@ export function App() {
         try {
           await captureAndStoreShot(currentShot - 1);
           setCameraError(null);
-        } catch {
-          setCameraError("촬영 저장에 실패했습니다. 운영자를 불러주세요.");
+        } catch (error) {
+          setCameraError(isLocalKiosk ? String(error) : "촬영 저장에 실패했습니다. 운영자를 불러주세요.");
+          setShootingPhase("error");
+          return;
         }
         setGap(GAP_SECONDS);
         setShootingPhase("gap");
@@ -904,7 +911,7 @@ export function App() {
       return;
     }
 
-    const supabase = getSupabase();
+    const supabase = isLocalKiosk ? null : getSupabase();
     if (printJobFilePath) {
       if (!supabase) {
         setJob({
@@ -917,8 +924,7 @@ export function App() {
         setJobActive(false);
         return;
       }
-      console.log("[polling] 시작 | filePath:", printJobFilePath);
-      let lastLoggedStatus = "";
+
       const timer = window.setInterval(async () => {
         try {
           const { data, error } = await supabase
@@ -937,10 +943,6 @@ export function App() {
           }
 
           const st = data.status;
-          if (st !== lastLoggedStatus) {
-            console.log("[polling] 상태 변경:", lastLoggedStatus || "(없음)", "→", st);
-            lastLoggedStatus = st;
-          }
 
           if (st === "pending") {
             setStep("LOADING");
@@ -952,7 +954,7 @@ export function App() {
             setJob({ uuid: session.uuid, status: "PRINTING", progress: 75 });
           }
           if (st === "done") {
-            console.log("[polling] ✅ 인쇄 완료 → END");
+
             setJob({ uuid: session.uuid, status: "DONE", progress: 100 });
             setStep("END");
             setJobActive(false);
@@ -1029,682 +1031,141 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [jobActive, session, printJobFilePath]);
 
-  const isHomecoming = isHomecomingFrame(frameId);
-  const isPocheon = isPocheonFrame(frameId);
-  const pocheonCaptureSlot = isPocheon ? getPocheonFrame(frameId).slots[0] : null;
-  const isPortrait = isHomecoming || isPocheon;
-  const FlowBackdrop = isPocheon ? PocheonBackdrop : HomecomingBackdrop;
-  const isChiikawa = frameId === CHIIKAWA_FRAME_ID;
-  const isBasic = frameId.startsWith("basic");
-  const isBio = frameId.startsWith("bh_bio");
+  const shooting = step === "SHOOTING" || step === "AC_SHOOTING";
+  const selecting = step === "SELECT" || step === "AC_SELECT";
+  const guiding = step === "CAMERA_GUIDE" || step === "AC_CAMERA_GUIDE";
+  const choosing = step === "FRAME_CONFIRM" || step === "CHIIKAWA_STYLE_SELECT";
+  const failed = step === "PRINTING" && job?.status === "FAILED_PRINT";
+  const guideStep = ai ? "AC_CAMERA_GUIDE" : "CAMERA_GUIDE";
+  const testMode = isLocalKiosk && !!localHealth?.skipPrint;
+  const showingShot = shootingPhase === "gap" && !!lastCapturedUrl;
+  const title = choosing ? (isChiikawa ? "캐릭터 스타일을 골라주세요" : "프레임 색상을 골라주세요")
+    : step === "QUANTITY" ? "몇 장 인쇄할까요?"
+    : guiding ? "촬영을 준비해 주세요"
+    : shooting ? `촬영 ${currentShot} / ${shotTotal}`
+    : selecting ? `사진 ${selectTotal}장을 골라주세요`
+    : step === "DESIGN" ? "네 컷을 꾸며보세요"
+    : step === "AC_RESULT" ? "완성된 사진을 확인해 주세요"
+    : "";
+  const actions = (back: () => void, next: () => void, label = "다음", disabled = false, prev = "이전") =>
+    <footer className="stage-actions">
+      <button className="secondary" onClick={back} disabled={connecting}><Icon name="back"/>{prev}</button>
+      <button className="primary" onClick={next} disabled={disabled || connecting}>{label}<Icon name="arrow"/></button>
+    </footer>;
 
   return (
     <div className="app-viewport">
-    <div className="app-scale">
-    <main className={`screen ${step === "MAIN" ? "screen--main" : ""} ${isPortrait && step !== "MAIN" ? "screen--homecoming" : ""} ${isPocheon && step !== "MAIN" ? "screen--pocheon" : ""} ${step === "FRAME_CONFIRM" ? (isBio ? "screen--frameConfirm screen--frameConfirm-bio" : isBasic ? "screen--frameConfirm screen--frameConfirm-basic" : "screen--frameConfirm screen--frameConfirm-designed") : ""} ${step === "QUANTITY" ? (isAiFrame(frameId) ? "screen--quantity" : isBio ? "screen--quantity screen--quantity-bio" : isBasic ? "screen--quantity screen--quantity-basic" : "screen--quantity screen--quantity-designed") : ""} ${step === "CAMERA_GUIDE" || step === "AC_CAMERA_GUIDE" ? "screen--cameraGuide" : ""} ${step === "SHOOTING" || step === "AC_SHOOTING" ? "screen--shooting" : ""} ${step === "LOADING" || step === "AC_TRANSFORMING" ? "screen--loading" : ""} ${step === "SELECT" || step === "AC_SELECT" ? "screen--select" : ""} ${step === "DESIGN" ? "screen--design" : ""} ${step === "PRINTING" ? "screen--printing" : ""} ${step === "END" ? "screen--end" : ""} ${step === "AC_RESULT" ? "screen--acResult" : ""} ${isAiFrame(frameId) && step !== "MAIN" ? "screen--acTheme" : ""} ${isBio && step !== "MAIN" ? "screen--bioTheme" : ""} ${isChiikawa && step !== "MAIN" ? "screen--chiikawaTheme" : ""}`}>
-      {isPortrait && ["QUANTITY", "CAMERA_GUIDE", "END"].includes(step) && <FlowBackdrop />}
-      {step === "MAIN" && (
-        <>
-          {/* 설정 버튼 (우상단) */}
-          <img
-            className="mainBtnSetting"
-            alt="Setting"
-            src={asset("main/button-setting.png")}
-            onClick={() => void openOperatorPanel()}
-          />
-
-          {/* 좌측 대형 BH Bio 버튼 (Frame 8) */}
-          <button
-            type="button"
-            className="mainPreview"
-            onClick={() => { setFrameId("bh_bio"); goToFrameConfirm(); }}
-          >
-            <img className="mainPreview__img" src={asset("bh_bio_frame/BH_BIO_Button.png")} alt="차병헌 ♥ 비오" />
-          </button>
-
-          {/* BASIC FRAME 카드 (Frame 9, 우측 상단) */}
-          <button
-            type="button"
-            className="mainCard mainCardBasic"
-            onClick={() => { setFrameId("basic_001"); goToFrameConfirm(); }}
-          >
-            <div className="mainCard__bg" />
-            <div className="mainCardBasic__title">BASIC FRAME</div>
-            <div className="mainCardBasic__sub">
-              기본적인 4컷형태의 프레임입니다<br />
-              4*6사이즈로 제공됩니다
-            </div>
-            <img className="mainCardBasic__char" src={asset("main/image-88.png")} alt="" />
-          </button>
-
-          <button type="button" className="mainPocheon" aria-label="포천네것 프레임" onClick={() => {
-            setFrameId("pocheon_1"); setStep("POCHEON_STYLE_SELECT");
-          }}>
-            <img src={asset("pocheon/menu-button.png")} alt="" />
-          </button>
-
-          {/* DESIGNED FRAME 카드 (Frame 10, 우측 중단) */}
-          <button
-            type="button"
-            className="mainCard mainCardDesigned"
-            onClick={() => { setFrameId("designed_001"); void startSession("designed_001"); }}
-          >
-            <div className="mainCard__bg" />
-            <div className="mainCardDesigned__title">Haesol FRAME</div>
-            <p className="mainCardDesigned__sub">
-              차의대의 전 마스코트<br />“해솔이”와 함께 촬영합니다<br />원하는 해솔이 캐릭터를<br />직접 선택 할 수 있습니다
-            </p>
-            <img className="mainDChar mainDChar--116" src={asset("main/image-116.png")} alt="" />
-            <img className="mainDChar mainDChar--121" src={asset("main/image-121.png")} alt="" />
-            <img className="mainDChar mainDChar--114" src={asset("main/image-114.png")} alt="" />
-            <img className="mainDChar mainDChar--123" src={asset("main/image-123.png")} alt="" />
-            <img className="mainDChar mainDChar--120" src={asset("main/image-120.png")} alt="" />
-            <img className="mainDChar mainDChar--122" src={asset("main/image-122.png")} alt="" />
-            <img className="mainDChar mainDChar--119" src={asset("main/image-119.png")} alt="" />
-            <img className="mainDChar mainDChar--118" src={asset("main/image-118.png")} alt="" />
-            <img className="mainDChar mainDChar--117" src={asset("main/image-117.png")} alt="" />
-            <img className="mainDChar mainDChar--115" src={asset("main/image-115.png")} alt="" />
-            <img className="mainDChar mainDChar--nurse" src={asset("main/nurse-3.png")} alt="" />
-            <img className="mainDChar mainDChar--87"   src={asset("main/image-87.png")} alt="" />
-            <img className="mainDChar mainDChar--mc"   src={asset("main/mc-3.png")} alt="" />
-          </button>
-
-          {/* ANIMAL CROSSING 카드 (Frame 11, 좌측 하단) */}
-          <button
-            type="button"
-            className="mainCard mainCardAnimal"
-            onClick={() => {
-              setFrameId(FRAME_ID_AC);
-              void startSession(FRAME_ID_AC);
-            }}
-          >
-            <div className="mainCard__bg" />
-            <img className="mainAnimalLogo" src={asset("animal-crossing/logo.png")} alt="" />
-            <img className="mainAnimalImg mainAnimalImg--137" src={asset("main/image-137.png")} alt="" />
-            <img className="mainAnimalImg mainAnimalImg--136" src={asset("main/image-136.png")} alt="" />
-            <img className="mainAnimalImg mainAnimalImg--134" src={asset("main/image-134.png")} alt="" />
-          </button>
-
-          <button type="button" className="mainCard mainCardChiikawa" aria-label="차의카와 프레임"
-            onClick={() => { setFrameId(CHIIKAWA_FRAME_ID); setChiikawaStyle("human"); setStep("CHIIKAWA_STYLE_SELECT"); }}>
-            <img className="mainChiikawaLogo" src={asset("chiikawa/logo.png")} alt="차의카와" />
-            <span className="mainChiikawaSample mainChiikawaSample--1"><img src={asset("chiikawa/sample-1.png")} alt="치이카와 변환 예시 1" /></span>
-            <span className="mainChiikawaSample mainChiikawaSample--2"><img src={asset("chiikawa/sample-2.png")} alt="치이카와 변환 예시 2" /></span>
-            <span className="mainChiikawaCharacter mainChiikawaCharacter--right"><img src={asset("chiikawa/card-character-right.png")} alt="" /></span>
-            <span className="mainChiikawaSample mainChiikawaSample--3"><img src={asset("chiikawa/sample-3.png")} alt="치이카와 변환 예시 3" /></span>
-            <img className="mainChiikawaCharacter mainChiikawaCharacter--left" src={asset("chiikawa/card-character-left.png")} alt="" />
-            <img className="mainChiikawaBrand" src={asset("chiikawa/brand.png")} alt="해솔네컷" />
-          </button>
-          <div className="mainComingSoon">
-            <span>COMMING<br />SOON</span>
-            <img src={asset("chiikawa/coming-soon.png")} alt="" />
+      <main className={step === "MAIN" ? "booth home" : "booth stage"} data-step={step} aria-hidden={operatorOpen || undefined}>
+        <header className="topbar">
+          <div className="brand"><Wordmark/>{step === "MAIN" && <span className="version">1.0</span>}</div>
+          {step === "MAIN" ? <h1>프레임을 선택해 주세요</h1> : <span className="mode-label">{mode.title}</span>}
+          <div className="utilities">
+            {step !== "MAIN" && <button onClick={goHome} aria-label="홈으로"><Icon name="home"/></button>}
+            {step === "MAIN" && <button aria-label={muted ? "소리 켜기" : "소리 끄기"} onClick={() => setMuted(v => !v)}><Icon name={muted ? "mute" : "sound"}/></button>}
+            {(step === "MAIN" || isLocalKiosk || failed) &&
+              <button aria-label="운영자 설정" onClick={() => void openOperatorPanel()}><Icon name="gear"/></button>}
           </div>
+        </header>
 
-          <span className="mainVersion">버전 0.99a</span>
-        </>
-      )}
-
-      {step === "HOMECOMING_STYLE_SELECT" && <HomecomingStyleSelect onSelect={id => {
-        setFrameId(id); void startSession(id);
-      }} />}
-
-      {step === "POCHEON_STYLE_SELECT" && <PocheonStyleSelect onSelect={id => {
-        setFrameId(id); void startSession(id);
-      }} />}
-
-      {step === "CHIIKAWA_STYLE_SELECT" && (
-        <ChiikawaStyleSelect onSelect={(style) => {
-          setChiikawaStyle(style);
-          void startSession(CHIIKAWA_FRAME_ID);
-        }} />
-      )}
-
-      {step === "FRAME_CONFIRM" && (
-        <>
-          <div className="frameConfirm__bg" />
-          {isBio && (
-            <>
-              <img className="frameConfirmBio__header" src={asset("bh_bio_frame/Text_Frame4Title.png")} alt="병헌이랑 비오랑" />
-              <button
-                type="button"
-                className={`frameConfirmBio__frameBtn frameConfirmBio__img--160 ${frameId === "bh_bio_black" ? "frameConfirmBio__frameBtn--selected" : ""}`}
-                onClick={() => setFrameId("bh_bio_black")}
-              >
-                <img src={asset("bh_bio_frame/image 160.png")} alt="블랙 프레임" />
-              </button>
-              <button
-                type="button"
-                className={`frameConfirmBio__frameBtn frameConfirmBio__img--161 ${frameId === "bh_bio_pink" ? "frameConfirmBio__frameBtn--selected" : ""}`}
-                onClick={() => setFrameId("bh_bio_pink")}
-              >
-                <img src={asset("bh_bio_frame/image 161.png")} alt="핑크 프레임" />
-              </button>
-              <button type="button" className="btnQuantityPrev" onClick={() => setStep("MAIN")}>이전</button>
-              <button
-                type="button"
-                className="btnQuantityNext"
-                disabled={frameId === "bh_bio"}
-                onClick={() => void startSession()}
-              >다음</button>
-            </>
-          )}
-          {!isBio && <h1 className="frameConfirm__title">{isBasic ? "BASIC FRAME" : "DESIGNED FRAME"}</h1>}
-          {!isBio && isBasic && (
-            <>
-              <button
-                type="button"
-                className={`frameConfirmBasic__btn frameConfirmBasic__btn--black ${frameId === "basic_black" ? "frameConfirmBasic__btn--selected" : ""}`}
-                onClick={() => setFrameId("basic_black")}
-              >
-                <img src={asset("basic-frame-black.png")} alt="기본 프레임 블랙" className="frameConfirmBasic__preview" />
-              </button>
-              <button
-                type="button"
-                className={`frameConfirmBasic__btn frameConfirmBasic__btn--white ${frameId === "basic_white" ? "frameConfirmBasic__btn--selected" : ""}`}
-                onClick={() => setFrameId("basic_white")}
-              >
-                <img src={asset("basic-frame-white.png")} alt="기본 프레임 화이트" className="frameConfirmBasic__preview" />
-              </button>
-            </>
-          )}
-          {!isBio && !isBasic && (
-            <>
-              {/* Row 1: 경영학과 / AI의료데이터 / 디지털보건의료 / 간호학과 / 미디어커뮤니케이션 */}
-              <button type="button" className={`frameConfirmDesigned__imgWrap fcd--경영 ${frameId === "designed_경영" ? "frameConfirmDesigned__imgWrap--selected" : ""}`} onClick={() => setFrameId("designed_경영")}>
-                <img src={asset("designed-frame/image-132.png")} alt="경영학과" />
-              </button>
-              <button type="button" className={`frameConfirmDesigned__imgWrap fcd--ai ${frameId === "designed_ai" ? "frameConfirmDesigned__imgWrap--selected" : ""}`} onClick={() => setFrameId("designed_ai")}>
-                <img src={asset("designed-frame/image-128.png")} alt="AI의료데이터" />
-              </button>
-              <button type="button" className={`frameConfirmDesigned__imgWrap fcd--보건 ${frameId === "designed_보건" ? "frameConfirmDesigned__imgWrap--selected" : ""}`} onClick={() => setFrameId("designed_보건")}>
-                <img src={asset("designed-frame/image-130.png")} alt="디지털보건의료" />
-              </button>
-              <button type="button" className={`frameConfirmDesigned__imgWrap fcd--간호 ${frameId === "designed_간호" ? "frameConfirmDesigned__imgWrap--selected" : ""}`} onClick={() => setFrameId("designed_간호")}>
-                <img src={asset("designed-frame/image-124.png")} alt="간호학과" />
-              </button>
-              <button type="button" className={`frameConfirmDesigned__imgWrap fcd--mc ${frameId === "designed_mc" ? "frameConfirmDesigned__imgWrap--selected" : ""}`} onClick={() => setFrameId("designed_mc")}>
-                <img src={asset("designed-frame/image-133.png")} alt="미디어커뮤니케이션" />
-              </button>
-              {/* Row 2: 상담심리학과 / 약학대학 / 바이오식의약학 / 세포유전자재생의학 / 시스템생명과학 */}
-              <button type="button" className={`frameConfirmDesigned__imgWrap fcd--상심 ${frameId === "designed_상심" ? "frameConfirmDesigned__imgWrap--selected" : ""}`} onClick={() => setFrameId("designed_상심")}>
-                <img src={asset("designed-frame/image-131.png")} alt="상담심리학과" />
-              </button>
-              <button type="button" className={`frameConfirmDesigned__imgWrap fcd--약학 ${frameId === "designed_약학" ? "frameConfirmDesigned__imgWrap--selected" : ""}`} onClick={() => setFrameId("designed_약학")}>
-                <img src={asset("designed-frame/image-127.png")} alt="약학대학" />
-              </button>
-              <button type="button" className={`frameConfirmDesigned__imgWrap fcd--바식 ${frameId === "designed_바식" ? "frameConfirmDesigned__imgWrap--selected" : ""}`} onClick={() => setFrameId("designed_바식")}>
-                <img src={asset("designed-frame/image-125.png")} alt="바이오식의약학" />
-              </button>
-              <button type="button" className={`frameConfirmDesigned__imgWrap fcd--세유 ${frameId === "designed_세유" ? "frameConfirmDesigned__imgWrap--selected" : ""}`} onClick={() => setFrameId("designed_세유")}>
-                <img src={asset("designed-frame/image-126.png")} alt="세포유전자재생의학" />
-              </button>
-              <button type="button" className={`frameConfirmDesigned__imgWrap fcd--시생 ${frameId === "designed_시생" ? "frameConfirmDesigned__imgWrap--selected" : ""}`} onClick={() => setFrameId("designed_시생")}>
-                <img src={asset("designed-frame/image-129.png")} alt="시스템생명과학" />
-              </button>
-              {/* Row 1 레이블 */}
-              <span className="frameConfirmDesigned__label frameConfirmDesigned__label--경영">경영학과</span>
-              <span className="frameConfirmDesigned__label frameConfirmDesigned__label--ai">AI의료데이터</span>
-              <span className="frameConfirmDesigned__label frameConfirmDesigned__label--보건">디지털보건의료</span>
-              <span className="frameConfirmDesigned__label frameConfirmDesigned__label--간호">간호학과</span>
-              <span className="frameConfirmDesigned__label frameConfirmDesigned__label--mc">미디어커뮤니케이션</span>
-              {/* Row 2 레이블 */}
-              <span className="frameConfirmDesigned__label frameConfirmDesigned__label--상심">상담심리학과</span>
-              <span className="frameConfirmDesigned__label frameConfirmDesigned__label--약학">약학대학</span>
-              <span className="frameConfirmDesigned__label frameConfirmDesigned__label--바식">바이오식의약학</span>
-              <span className="frameConfirmDesigned__label frameConfirmDesigned__label--세유">세포·유전자재생의학</span>
-              <span className="frameConfirmDesigned__label frameConfirmDesigned__label--시생">시스템생명과학</span>
-            </>
-          )}
-          {!isBio && (
-            <>
-              <button
-                type="button"
-                className="frameConfirm__prev btnQuantityPrev"
-                onClick={() => { setStep("MAIN"); setFrameId("basic_001"); }}
-              >이전</button>
-              <button
-                type="button"
-                className="frameConfirm__next btnQuantityNext"
-                onClick={() => void startSession()}
-                disabled={(isBasic && frameId === "basic_001") || (!isBasic && frameId === "designed_001")}
-              >다음</button>
-            </>
-          )}
-        </>
-      )}
-
-      {step === "QUANTITY" && (
-        <>
-          <h1 className="quantityTitle">{isPortrait ? "인쇄 갯수" : "인쇄 매수"}</h1>
-          <div className="quantityCount">{copies}</div>
-          <button type="button" className="btnQuantitySymbol btnQuantityMinus" onClick={() => setCopies((v) => Math.max(1, v - 1))} aria-label="감소">−</button>
-          <button type="button" className="btnQuantitySymbol btnQuantityPlus" onClick={() => setCopies((v) => Math.min(4, v + 1))} aria-label="증가">+</button>
-          <button type="button" className={isBio ? "btnQuantityPrev btnBioQuantityPrev" : "btnQuantityPrev"} onClick={() => {
-            if (isPocheon) setStep("POCHEON_STYLE_SELECT");
-            else if (isHomecoming) setStep("HOMECOMING_STYLE_SELECT");
-            else if (isChiikawa) setStep("CHIIKAWA_STYLE_SELECT");
-            else if (isAiFrame(frameId)) setStep("MAIN");
-            else if (isBasic) setStep("FRAME_CONFIRM");
-            else setStep("FRAME_CONFIRM");
-          }}>이전</button>
-          <button type="button" className={isBio ? "btnQuantityNext btnBioQuantityNext" : "btnQuantityNext"} onClick={() => void setStep(isAiFrame(frameId) ? "AC_CAMERA_GUIDE" : "CAMERA_GUIDE")}>다음</button>
-        </>
-      )}
-
-      {(step === "CAMERA_GUIDE" || step === "AC_CAMERA_GUIDE") && (
-        <>
-          {isChiikawa || isPortrait ? null : isBio
-            ? <img src={asset("bh_bio_frame/image 153.png")} alt="" className="cameraGuide__illus cameraGuide__illus--bio" />
-            : <img src={asset("Group 8.png")} alt="" className="cameraGuide__illus" />
-          }
-          <p className="cameraGuide__text1">잠시 후 촬영이 시작됩니다<br />마음에 드는 포즈를 미리 생각해 두세요!</p>
-          <p className="cameraGuide__text2">촬영은 총 {isAiFrame(frameId) ? SHOT_TOTAL_AC : isBio ? SHOT_TOTAL_BIO : SHOT_TOTAL_DEFAULT}번 진행됩니다</p>
-          {cameraError && <p className="errorText">{cameraError}</p>}
-          <button type="button" className={isBio ? "btnQuantityPrev btnBioCameraGuidePrev" : "btnQuantityPrev"} onClick={() => setStep("QUANTITY")}>이전</button>
-          <button type="button" className={isBio ? "btnCameraStart btnBioCameraStart" : "btnCameraStart"} onClick={startShooting}>{isChiikawa || isPortrait ? "다음" : "촬영 시작"}</button>
-        </>
-      )}
-
-
-      {(step === "SHOOTING" || step === "AC_SHOOTING") && (
-        <>
-          <h1 className="shootingTitle">남은횟수 {isPortrait ? Math.max(0, SHOT_TOTAL_DEFAULT - currentShot + 1) : Math.min(currentShot, isAiFrame(frameId) ? SHOT_TOTAL_AC : frameId.startsWith("bh_bio") ? SHOT_TOTAL_BIO : SHOT_TOTAL_DEFAULT)}/{isAiFrame(frameId) ? SHOT_TOTAL_AC : frameId.startsWith("bh_bio") ? SHOT_TOTAL_BIO : SHOT_TOTAL_DEFAULT}</h1>
-          <div className="cameraBox" style={pocheonCaptureSlot ? {
-            height: 570 * pocheonCaptureSlot.h / pocheonCaptureSlot.w,
-            borderRadius: 570 * pocheonCaptureSlot.r / pocheonCaptureSlot.w,
-          } : undefined}>
-            {/* 갭 중: 찍힌 사진 표시 / 그 외: 라이브 영상 */}
-            <video
-              ref={videoRef}
-              autoPlay
-              muted
-              playsInline
-              style={{ display: shootingPhase === "gap" && lastCapturedUrl ? "none" : "block" }}
-            />
-            {shootingPhase === "gap" && lastCapturedUrl && (
-              <img
-                src={lastCapturedUrl}
-                alt="촬영된 사진"
-                className="cameraBox__captured"
-              />
-            )}
-            {/* 셔터 플래시 */}
-            {showFlash && <div className="shutterFlash" />}
-          </div>
-          {shootingPhase === "countdown" && <div className="shootingCountdown">{countdown}</div>}
-          {shootingPhase === "gap" && <p className="shootingPhase">다음 촬영까지 {gap}초</p>}
-          {cameraError && <p className="errorText">{cameraError}</p>}
-        </>
-      )}
-
-      {step === "SELECT" && isPortrait && <HomecomingPhotoSelect frameId={frameId} shots={shots}
-        selectedShots={selectedShots} onToggle={toggleShot} onBack={() => setStep("CAMERA_GUIDE")} onPrint={() => void startJob()}
-        preview={isPocheon ? <PocheonFrame frameId={frameId} photos={selectedShots.map(shot => shot.previewUrl)} /> : undefined} />}
-
-      {!isPortrait && (step === "SELECT" || step === "AC_SELECT") && (
-        <>
-          {!isBio && <h1 className="selectTitle">Select</h1>}
-          {isChiikawa && <p className="chiikawaSelectHint">마음에 드는 사진을 한 장 골라주세요</p>}
-
-          {/* BIO SELECT: 프리뷰 + 6장 그리드 */}
-          {isBio ? (
-            <>
-              {/* 사진 4슬롯 — 캔버스 절대좌표 */}
-              {[0,1,2,3].map((i) => (
-                <div key={i} className={`selectBioPreviewSlot selectBioPreviewSlot--${i}`}>
-                  {selectedShots[i]?.previewUrl && (
-                    <img src={selectedShots[i].previewUrl} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} />
-                  )}
+        {step === "MAIN" ? <Home onSelect={chooseMode}/> : <>
+          {title && <div className="stage-heading">
+            <h1 aria-live="polite">{title}</h1>
+            {selecting && <strong aria-live="polite">{selectedCount} / {selectTotal}</strong>}
+          </div>}
+          <div className="stage-body" key={step}>
+            {choosing && <FrameChoices frameId={frameId} style={chiikawaStyle}
+              onChange={id => isChiikawa ? setChiikawaStyle(id as ChiikawaStyle) : setFrameId(id)}/>}
+            {step === "QUANTITY" && <div className="order">
+              <OrderPreview frameId={frameId} style={chiikawaStyle}/>
+              <section className="counter" aria-label="인쇄 매수">
+                <h2>인쇄 매수</h2>
+                <div className="stepper">
+                  <button aria-label="한 장 줄이기" onClick={() => setCopies(v => Math.max(1, v - 1))} disabled={copies <= 1}><Icon name="minus"/></button>
+                  <output>{copies}<small>장</small></output>
+                  <button aria-label="한 장 늘리기" onClick={() => setCopies(v => Math.min(4, v + 1))} disabled={copies >= 4}><Icon name="plus"/></button>
                 </div>
-              ))}
-              {/* 프레임 오버레이 — 캔버스 절대좌표 */}
-              <img
-                className="selectBioFrameOverlay"
-                src={asset(frameId === "bh_bio_pink" ? "bh_bio_frame/Frame_pink.png" : "bh_bio_frame/네컷프레임2_블랙_수정2 1.png")}
-                alt=""
-              />
-              <div className="selectBioShotsGrid">
-                {shots.map((shot) => (
-                  <button
-                    key={shot.index}
-                    type="button"
-                    className={`shotCard ${shot.selectedOrder != null ? "selected" : ""}`}
-                    onClick={() => toggleShot(shot.index)}
-                    disabled={!shot.captured}
-                  >
-                    {shot.previewUrl ? (
-                      <>
-                        <img src={shot.previewUrl} alt={`shot-${shot.index + 1}`} />
-                        {shot.selectedOrder != null && (
-                          <span className="shotCard__order">{shot.selectedOrder}</span>
-                        )}
-                      </>
-                    ) : (
-                      <span className="shotCard__placeholder">{shot.index + 1}</span>
-                    )}
-                  </button>
-                ))}
+                <p>한 번에 최대 4장까지 인쇄할 수 있어요.</p>
+              </section>
+            </div>}
+
+            {guiding && <div className="guide">
+              <img src={asset(mode.theme === "bio" ? "bh_bio_frame/image 153.png" : "Group 8.png")} alt=""/>
+              <div>
+                <h2>총 <em>{shotTotal}장</em>을 촬영해요</h2>
+                <p>카메라를 보고 포즈를 잡아주세요.<br/>한 컷마다 {COUNTDOWN_SECONDS}초를 센 뒤 자동으로 찍어요.</p>
+                <p>{ai ? "고른 한 장은 AI 변환을 위해 외부 서비스로 전송돼요." : "촬영이 끝나면 마음에 드는 4장을 골라주세요."}</p>
+                {cameraError && <p role="alert" className="errorText">{cameraError}</p>}
               </div>
-              <div className="selectBioActions">
-                <p className="selectHint">사진을 4장 선택해주세요 ({selectedCount}/4)</p>
-                <button
-                  type="button"
-                  className="btnPrint"
-                  disabled={selectedCount !== SELECT_TOTAL_BIO}
-                  onClick={() => void startJob()}
-                >인쇄 진행</button>
+            </div>}
+            {shooting && <div className="capture">
+              <div className={"viewfinder " + mode.theme}>
+                {isLocalKiosk ? (localLiveview && <img className="live" src={localLiveview} alt="카메라 실시간 화면" hidden={showingShot}/>) :
+                  <video className="live" ref={videoRef} autoPlay muted playsInline hidden={showingShot}/>}
+                {showingShot && <img src={lastCapturedUrl!} alt="방금 찍은 사진"/>}
+                {showFlash && <div className="flash"/>}
               </div>
-            </>
-          ) : step !== "AC_SELECT" ? (
-            <div className="selectFramePreviewWrap">
-              <FramePreview
-                frameId={isBasic ? frameId : isAiFrame(frameId) ? FRAME_ID_AC : "designed_default"}
-                selectedShots={selectedShots}
-                hideIcons={isBasic || isAiFrame(frameId)}
-                animalCrossingSinglePhoto={isAiFrame(frameId)}
-              />
-            </div>
-          ) : (
-            <div className="selectAcPlaceholder">
-              {selectedShots[0]?.previewUrl ? (
-                <img src={selectedShots[0].previewUrl} alt="" className="selectAcPlaceholder__img" />
-              ) : null}
-            </div>
-          )}
-
-          {!isBio && (
-            <>
-              <div className="selectShotsGrid">
-                {shots.map((shot) => (
-                  <button
-                    key={shot.index}
-                    type="button"
-                    className={`shotCard ${shot.selectedOrder != null ? "selected" : ""}`}
-                    onClick={() => toggleShot(shot.index)}
-                    disabled={!shot.captured}
-                  >
-                    {shot.previewUrl ? (
-                      <>
-                        <img src={shot.previewUrl} alt={`shot-${shot.index + 1}`} />
-                        {shot.selectedOrder != null && (
-                          <span className="shotCard__order">{shot.selectedOrder}</span>
-                        )}
-                      </>
-                    ) : (
-                      <span className="shotCard__placeholder">{shot.index + 1}</span>
-                    )}
-                  </button>
-                ))}
+              <div className="capture-status" role="status">
+                {shootingPhase === "countdown" && <strong>{countdown || <Icon name="camera"/>}</strong>}
+                {shootingPhase === "gap" && <p>{currentShot === shotTotal ? "촬영을 마쳤어요" : `다음 촬영까지 ${gap}초`}</p>}
+                {shootingPhase === "capturing" && <p>사진을 저장하고 있어요</p>}
+                {cameraError && <p className="errorText">{cameraError}</p>}
+                {shootingPhase === "error" && <button className="primary" onClick={async () => {
+                  if (isLocalKiosk && !window.confirm("이미 찍힌 사진이 있는지 확인해 주세요. 이번 컷을 다시 촬영할까요?")) return;
+                  if (isLocalKiosk && !await ensureCamera()) return;
+                  retryCaptureRef.current = true;
+                  if (session) capturePromisesRef.current.delete(`${session.uuid}/${currentShot - 1}`);
+                  setCameraError(null); setCountdown(COUNTDOWN_SECONDS); setShootingPhase("countdown");
+                }}>다시 촬영</button>}
               </div>
-              <div className="selectActions">
-                {isChiikawa && <button type="button" className="chiikawaSelectPrev" onClick={() => setStep("AC_CAMERA_GUIDE")}>이전</button>}
-                <p className="selectHint">
-                  {isAiFrame(frameId)
-                    ? `사진을 1장 선택해주세요 (${selectedCount}/1)`
-                    : `사진을 4장 선택해주세요 (${selectedCount}/4)`}
-                </p>
-                {acTransformError && <p className="errorText">{acTransformError}</p>}
-                <button
-                  type="button"
-                  className="btnPrint"
-                  disabled={selectedCount !== (isAiFrame(frameId) ? SELECT_TOTAL_AC : SELECT_TOTAL_DEFAULT)}
-                  onClick={() => (isAiFrame(frameId) ? void runAcTransform() : isBasic ? void startJob() : setStep("DESIGN"))}
-                >{isChiikawa ? "다음" : isAiFrame(frameId) ? "변환하기" : isBasic ? "인쇄 진행" : "다음"}</button>
-              </div>
-            </>
-          )}
-        </>
-      )}
-
-      {step === "DESIGN" && (
-        <>
-          <h1 className="design__title">Design</h1>
-
-          {/* 프레임 프리뷰 + 스티커 오버레이 */}
-          <div className="design__previewContainer" ref={designPreviewRef}>
-            <FramePreview
-              frameId={designColor || "designed_default"}
-              selectedShots={selectedShots}
-              hideIcons
-            />
-
-            {/* 확정된 스티커들 (고정, 드래그 불가) */}
-            {committedStickers.map((s, i) => (
-              <img
-                key={i}
-                src={asset(s.src)}
-                alt=""
-                className="design__dragSticker"
-                style={{
-                  left:        s.x * DESIGN_PREVIEW_SCALE,
-                  top:         s.y * DESIGN_PREVIEW_SCALE,
-                  width:       s.w * DESIGN_PREVIEW_SCALE,
-                  height:      s.h * DESIGN_PREVIEW_SCALE,
-                  cursor:      "default",
-                  pointerEvents: "none",
-                }}
-              />
-            ))}
-
-            {/* 활성(드래그 가능) 스티커 */}
-            {activeSticker && (
-              <>
-                <img
-                  src={asset(activeSticker.src)}
-                  alt="sticker"
-                  className="design__dragSticker"
-                  style={{
-                    left:   activeSticker.x * DESIGN_PREVIEW_SCALE,
-                    top:    activeSticker.y * DESIGN_PREVIEW_SCALE,
-                    width:  activeSticker.w * DESIGN_PREVIEW_SCALE,
-                    height: activeSticker.h * DESIGN_PREVIEW_SCALE,
-                  }}
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    dragActiveRef.current = true;
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    dragOffsetRef.current = {
-                      ox: e.clientX - rect.left,
-                      oy: e.clientY - rect.top,
-                    };
-                  }}
-                  onPointerMove={(e) => {
-                    if (!dragActiveRef.current) return;
-                    const container = designPreviewRef.current;
-                    if (!container) return;
-                    const rect = container.getBoundingClientRect();
-                    // getBoundingClientRect()는 뷰포트 픽셀 → --app-scale 반영된 실제 렌더 크기
-                    // 논리 좌표계(287px)로 환산
-                    const actualScale = rect.width / 287;
-                    const rawX = (e.clientX - rect.left - dragOffsetRef.current.ox) / actualScale;
-                    const rawY = (e.clientY - rect.top  - dragOffsetRef.current.oy) / actualScale;
-                    setActiveSticker((prev) => {
-                      if (!prev) return prev;
-                      return {
-                        ...prev,
-                        x: Math.max(0, Math.min(287 - prev.w, rawX)),
-                        y: Math.max(0, Math.min(432 - prev.h, rawY)),
-                      };
-                    });
-                  }}
-                  onPointerUp={() => { dragActiveRef.current = false; }}
-                />
-
-                {/* V / X 컨트롤 버튼 */}
-                {(() => {
-                  const displayBottom = (activeSticker.y + activeSticker.h) * DESIGN_PREVIEW_SCALE;
-                  const displayCenterX = (activeSticker.x + activeSticker.w / 2) * DESIGN_PREVIEW_SCALE;
-                  const btnH = 68;
-                  const gap = 8;
-                  const containerH = 801;
-                  const top = displayBottom + gap + btnH > containerH
-                    ? activeSticker.y * DESIGN_PREVIEW_SCALE - gap - btnH
-                    : displayBottom + gap;
-                  return (
-                    <div
-                      className="design__stickerControls"
-                      style={{ left: displayCenterX, top }}
-                    >
-                      <button
-                        type="button"
-                        className="design__stickerCtrlBtn design__stickerCtrlBtn--confirm"
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onClick={() => {
-                          setCommittedStickers((prev) => [...prev, activeSticker]);
-                          setActiveSticker(null);
-                        }}
-                      >✓</button>
-                      <button
-                        type="button"
-                        className="design__stickerCtrlBtn design__stickerCtrlBtn--delete"
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onClick={() => setActiveSticker(null)}
-                      >✕</button>
-                    </div>
-                  );
-                })()}
-              </>
-            )}
+            </div>}
+            {selecting && <PhotoSelection frameId={frameId} shots={shots} selectedShots={selectedShots}
+              onToggle={toggleShot} error={acTransformError}/>}
+            {step === "DESIGN" && <StickerEditor selectedShots={selectedShots} color={designColor} onColor={setDesignColor}
+              stickers={committedStickers} onStickers={setCommittedStickers} active={activeSticker} onActive={setActiveSticker}/>}
+            {step === "AC_RESULT" && transformedImageUrl && <AiPreview imageUrl={transformedImageUrl} chiikawa={isChiikawa}/>}
+            {(step === "LOADING" || step === "AC_TRANSFORMING" || step === "PRINTING" || step === "END") &&
+              <section className="status" role="status">
+                {failed ? <>
+                  <strong className="status-icon failure">!</strong>
+                  <h1>인쇄를 확인해 주세요</h1>
+                  <p className="errorText">{job?.errorMessage === "SUPABASE_NOT_CONFIGURED"
+                    ? "인쇄 서버가 연결되지 않았어요. 운영자에게 문의해 주세요."
+                    : job?.errorMessage?.startsWith("SHOT_NOT_FOUND") ? "선택한 사진을 찾지 못했어요. 다시 촬영해 주세요."
+                    : job?.errorMessage || "프린터 상태를 확인해 주세요."}</p>
+                  <button className="primary" onClick={() => void openOperatorPanel()}>운영자 설정</button>
+                </> : step === "END" ? <>
+                  <strong className="status-icon"><Icon name="check"/></strong>
+                  <h1>{testMode ? "테스트를 마쳤어요" : isLocalKiosk ? "프린터로 전송했어요" : "인쇄가 끝났어요"}</h1>
+                  <p>{testMode ? "사진을 저장했고 실제 인쇄는 생략했어요." : "출력된 사진을 챙겨주세요."}</p>
+                  <button className="primary" onClick={resetFlow}>처음으로<Icon name="home"/></button>
+                </> : <>
+                  <span className="spinner" aria-hidden="true"/>
+                  <h1>{step === "PRINTING" ? testMode ? "테스트 출력을 확인하고 있어요" : "사진을 인쇄하고 있어요" : loadingText}</h1>
+                </>}
+              </section>}
           </div>
 
-          {/* Sticker 팔레트 */}
-          <p className="design__sectionLabel design__stickerLabel">Sticker</p>
-          <div className="design__stickerPalette">
-            {STICKER_OPTIONS.map((opt, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className={`design__stickerPaletteBtn ${activeSticker?.src === opt.src ? "design__stickerPaletteBtn--selected" : ""}`}
-                onClick={() => {
-                  setActiveSticker({
-                    src: opt.src,
-                    w: opt.w,
-                    h: opt.h,
-                    x: (287 - opt.w) / 2,
-                    y: (432 - opt.h) / 2,
-                  });
-                }}
-              >
-                <img src={asset(opt.src)} alt="" className="design__stickerPaletteIcon" />
-              </button>
-            ))}
-          </div>
-
-          {/* Colour 팔레트 */}
-          <p className="design__sectionLabel design__colourLabel">Colour</p>
-          <div className="design__colourPalette">
-            {COLOR_OPTIONS.map((opt) => (
-              <button
-                key={opt.key}
-                type="button"
-                className={`design__colourBtn ${designColor === opt.key ? "design__colourBtn--selected" : ""}`}
-                onClick={() => setDesignColor(opt.key)}
-              >
-                <div className="design__colourCircle" style={{ backgroundColor: opt.bgColor }} />
-              </button>
-            ))}
-          </div>
-
-          {/* 내비 버튼 */}
-          <button
-            type="button"
-            className="btnQuantityPrev"
-            onClick={() => {
-              setCommittedStickers([]);
-              setActiveSticker(null);
-              setStep("SELECT");
-            }}
-          >이전</button>
-          <button
-            type="button"
-            className="btnQuantityNext"
-            disabled={!designColor || (committedStickers.length === 0 && !activeSticker)}
-            onClick={() => void startJob(designColor, committedStickers, activeSticker)}
-          >인쇄 진행</button>
-        </>
-      )}
-
-      {(step === "LOADING" || step === "AC_TRANSFORMING") && (
-        <div style={{ position: "absolute", inset: 0, background: isChiikawa ? CHIIKAWA_FRAME.background : isAiFrame(frameId) ? "#52C482" : "#f3f3f6", borderRadius: "30px" }}>
-          {isPortrait && <FlowBackdrop />}
-          <h1 className="loadingTitle">Loading...</h1>
-          {isChiikawa && <p className="loadingSub">차의대 마스코트 이름은 비오와 병헌이 입니다</p>}
-          {!isAiFrame(frameId) && !isPortrait && <p className="loadingSub">차의대의 새로운 마스코트!<br />병헌이와 비오!</p>}
-          <p className="loadingSub2">{loadingText}</p>
-          <p className="loadingProgress">진행률: {job?.progress ?? 0}%</p>
-        </div>
-      )}
-
-      {step === "AC_RESULT" && transformedImageUrl && (
-        <>
-          {isChiikawa ? <ChiikawaFrame imageUrl={transformedImageUrl} /> : <div className="acResultCard" style={{ width: AC_FRAME.width, height: AC_FRAME.height, background: AC_FRAME.background }}>
-            <img src={transformedImageUrl} alt="변환 결과" className="acResultImage"
-              style={{ left: AC_FRAME.photo.x, top: AC_FRAME.photo.y, width: AC_FRAME.photo.w, height: AC_FRAME.photo.h }} />
-            <img src={asset(AC_FRAME.logoSrc)} alt="" className="acResultLogo"
-              style={{ left: AC_FRAME.logo.x, top: AC_FRAME.logo.y, width: AC_FRAME.logo.w, height: AC_FRAME.logo.h }} />
-            {AC_FRAME.labels.map((label) => (
-              <span key={label.text} className="acResultLogoText" style={{
-                left: label.x, top: label.y, width: label.w, height: label.h,
-                fontFamily: AC_FRAME.font, fontSize: label.size, lineHeight: label.size + "px",
-                letterSpacing: label.spacing + "em", paddingLeft: label.size * label.spacing, color: AC_FRAME.textColor,
-              }}>{label.text}</span>
-            ))}
-          </div>
-          }
-          <div className="acResultActions">
-            <button type="button" className="acResultPrint" onClick={() => void startAcPrintJob()}>인쇄</button>
-          </div>
-        </>
-      )}
-
-      {step === "PRINTING" && (
-        <div style={{ position: "absolute", inset: 0, background: "#f3f3f6", borderRadius: "30px" }}>
-          {isPortrait && <FlowBackdrop />}
-          <h1 className="loadingTitle">Printing...</h1>
-          <p className="loadingSub">{isPocheon ? "포천에서의 추억을 인쇄하고 있어요" : isHomecoming ? "의홍 미컴 포에버!" : <>차의대의 새로운 마스코트!<br />병헌이와 비오!</>}</p>
-              {job?.status === "FAILED_PRINT" && (
-            <p className="errorText printingError">
-              {job.errorMessage?.startsWith("SHOT_NOT_FOUND")
-                ? "선택한 사진을 찾을 수 없습니다. 다시 촬영 후 시도해 주세요."
-                : job.errorMessage === "FINAL_IMAGE_NOT_CREATED"
-                  ? "합성 이미지 생성에 실패했습니다. 운영자를 불러 주세요."
-                  : job.errorMessage === "SUPABASE_NOT_CONFIGURED"
-                    ? "Supabase가 설정되지 않았습니다. 환경 변수를 확인해 주세요."
-                    : job.errorMessage ?? "인쇄 오류입니다. 운영자를 불러 주세요."}
-            </p>
-          )}
-        </div>
-      )}
-
-      {step === "END" && (
-        <>
-          <h1 className="endTitle">DONE!</h1>
-          <p className="endSub">{isPortrait ? <>인쇄가 완료되었습니다<br />안녕히가십시오</> : <>인쇄가 완료되었습니다!<br />이용해주셔서 감사합니다</>}</p>
-          <button type="button" className="btnEnd" onClick={resetFlow}>처음으로</button>
-        </>
-      )}
-
-      {step !== "MAIN" && (
-        <nav className="flowNav" aria-label="화면 이동">
-          {!isPortrait && (step === "SELECT" || step === "AC_SELECT" || step === "AC_RESULT") && (
-            <button type="button" className="flowNav__back" onClick={() => {
-              setAcTransformError(null);
-              setStep(step === "AC_RESULT" ? "AC_SELECT" : isAiFrame(frameId) ? "AC_CAMERA_GUIDE" : "CAMERA_GUIDE");
-            }}>{step === "AC_RESULT" ? "← 사진 선택" : "← 다시 촬영"}</button>
-          )}
-          <button type="button" className="flowNav__home" onClick={goHome}>홈으로</button>
-        </nav>
-      )}
-    </main>
+          {choosing && actions(resetFlow, () => setStep("QUANTITY"), "다음", frameId === "basic_001" || frameId === "bh_bio")}
+          {step === "QUANTITY" && actions(previousQuantity, () => setStep(guideStep))}
+          {guiding && actions(() => { setCameraError(null); setStep("QUANTITY"); }, startShooting, connecting ? "연결 중…" : "촬영 시작")}
+          {selecting && actions(() => { setAcTransformError(null); setStep(guideStep); },
+            () => ai ? void runAcTransform() : frameId === HAESOL_ID ? setStep("DESIGN") : void startJob(),
+            ai ? "AI 변환하기" : frameId === HAESOL_ID ? "꾸미기" : "인쇄하기", selectedCount !== selectTotal, "다시 촬영")}
+          {step === "DESIGN" && actions(() => setStep("SELECT"), () => void startJob(designColor),
+            "인쇄하기", !designColor || (!activeSticker && !committedStickers.length))}
+          {step === "AC_RESULT" && actions(() => setStep("AC_SELECT"), startAcPrintJob, "인쇄하기", false, "사진 선택")}
+        </>}
+      </main>
+      {testMode && <div className="test-notice">테스트 모드 · 실제 인쇄하지 않습니다</div>}
       {operatorOpen && (
-        <section className="overlay">
+        <section className="overlay" role="dialog" aria-modal="true" aria-label="운영자 패널" onKeyDown={event => { if (event.key === "Escape") closeOperatorPanel(); }}>
           <div className="overlayCard">
             <h3>운영자 패널</h3>
             {!operatorUnlocked && (
               <>
                 <p>PIN을 입력하세요.</p>
                 <input
-                  type="password"
+                  type="password" autoFocus inputMode="numeric" aria-label="운영자 PIN"
                   value={operatorPinInput}
                   onChange={(event) => setOperatorPinInput(event.target.value)}
                   onKeyDown={(event) => {
@@ -1723,13 +1184,26 @@ export function App() {
 
             {operatorUnlocked && (
               <>
+                {isLocalKiosk && <div className="localDiagnostics">
+                  <h4>소니 카메라 · 로컬 인쇄</h4>
+                  <p>카메라: {localHealth?.camera.connected ? localHealth.camera.model : "연결 확인 필요"}</p>
+                  <p>저장 위치: {localHealth?.dataDir}</p>
+                  <p>AI: {localHealth?.aiConfigured ? "fal 직접 업로드 연결 준비됨" : "로컬 AI 키 설정 필요"}</p>
+                  <p>인쇄 상태는 Windows 인쇄 대기열 접수를 기준으로 표시합니다.</p>
+                  <button onClick={async () => {
+                    try { await connectLocalCamera(); setLocalHealth(await getLocalHealth()); setOpsMessage("카메라 연결 완료"); }
+                    catch (error) { setOpsMessage(String(error)); }
+                  }}>카메라 연결 확인</button>
+                  <button onClick={() => void document.documentElement.requestFullscreen().catch(() => undefined)}>전체화면</button>
+                </div>}
                 {!window.kioskApi && (
                   <p className="errorText">
-                    프린터·디스플레이·재시작 등 운영 기능은 Electron 데스크톱 앱에서만 사용할 수 있습니다.
+                    프린터와 디스플레이는 현장 키오스크에서 설정할 수 있어요.
                   </p>
                 )}
 
-                {/* ── Supabase 연결 설정 (웹 모드 전용) ── */}
+                {/* 웹 모드 전용 설정 */}
+                {!isLocalKiosk && <>
                 <hr style={{ margin: "8px 0", borderColor: "#ddd" }} />
                 <h4 style={{ margin: "4px 0 8px" }}>Supabase 연결 설정</h4>
                 <p style={{ fontSize: "12px", color: "#888", margin: "0 0 6px" }}>
@@ -1778,6 +1252,23 @@ export function App() {
                   </button>
                 </div>
                 {sbSaveMsg && <p style={{ color: "#2a6", fontSize: "13px", margin: "4px 0 0" }}>{sbSaveMsg}</p>}
+                <hr/>
+                <h4>AI 변환 설정</h4>
+                <p>신뢰하는 기기에서만 사용하세요. 키는 현재 화면을 새로고침하거나 탭을 닫으면 지워져요.</p>
+                {webAiReady ? <div className="row">
+                  <span>현재 탭에 키가 설정됐어요.</span>
+                  <button onClick={() => { setWebAiKey(""); setWebAiReady(false); }}>키 지우기</button>
+                </div> : <form autoComplete="off" onSubmit={event => {
+                  event.preventDefault();
+                  const form = event.currentTarget;
+                  setWebAiKey(String(new FormData(form).get("falKey") || ""));
+                  form.reset();
+                  setWebAiReady(hasWebAiKey());
+                }}>
+                  <input name="falKey" type="password" required autoComplete="off" placeholder="fal API 키" aria-label="fal API 키"/>
+                  <button type="submit">현재 탭에 적용</button>
+                </form>}
+                </>}
                 <hr style={{ margin: "12px 0", borderColor: "#ddd" }} />
 
                 <p>환경: {opsStatus?.appEnv ?? "-"}</p>
@@ -1926,7 +1417,7 @@ export function App() {
                   <button
                     onClick={() => {
                       closeOperatorPanel();
-                      resetFlow();
+                      goHome();
                     }}
                   >
                     강제 홈 복귀
@@ -1955,6 +1446,12 @@ export function App() {
                 </button>
                 {changelogOpen && (
                   <div style={{ marginTop: "8px", fontSize: "13px", lineHeight: "1.7", color: "#333", background: "#fafafa", border: "1px solid #ddd", borderRadius: "6px", padding: "12px", maxHeight: "320px", overflowY: "auto" }}>
+                    <strong>해솔네컷 1.0 · 2026.12.18</strong>
+                    <ul>
+                      <li>세로·가로 화면에 맞춰 프레임 5종과 촬영 도구를 배치합니다.</li>
+                      <li>이전 버튼으로 실제 선택 단계에 돌아가고 사진을 다시 골라도 꾸미기가 유지됩니다.</li>
+                      <li>촬영 진행 표시, 테스트 인쇄 안내와 오류 처리를 개선했습니다.</li>
+                    </ul>
                     <strong>v0.99a · 2026.09.29</strong>
                     <ul style={{ margin: "4px 0 12px 16px", padding: 0 }}>
                       <li>의미있는 밤(Homecoming) 프레임 4종 추가: 네이비·필름·블루·메모리즈</li>
@@ -1997,13 +1494,12 @@ export function App() {
                     </ul>
                   </div>
                 )}
-              
+
               </>
             )}
           </div>
         </section>
       )}
-    </div>
     </div>
   );
 }

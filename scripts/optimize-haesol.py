@@ -1,12 +1,12 @@
 """Crop embedded PNGs in the current Figma sticker exports without resampling.
 
 Requires Pillow. Run: python scripts/optimize-haesol.py
-Original SVGs remain untouched; copy-assets checks their hashes before using outputs.
+Keep the master SVGs and write the optimized runtime assets to public/design-assets/haesol.
 """
 from pathlib import Path
 import re,base64,io,math,json,hashlib
 from PIL import Image
-root=Path(__file__).resolve().parents[1]; source=root/'design'/'해솔'/'해솔 svg'; dest=root/'design'/'optimized-haesol';dest.mkdir(exist_ok=True)
+root=Path(__file__).resolve().parents[1]; source=root/'design'/'해솔'/'해솔 svg'; dest=root/'public'/'design-assets'/'haesol';dest.mkdir(exist_ok=True)
 report=[]
 for file in sorted(source.glob('*.svg')):
     svg=file.read_text(encoding='utf-8'); image=re.search(r'<image\b[^>]+/>',svg).group(); use=re.search(r'<use\b[^>]+/>',svg).group()
@@ -32,5 +32,5 @@ for file in sorted(source.glob('*.svg')):
     if len(out)>=len(original):out=original
     (dest/file.name).write_bytes(out)
     report.append(dict(file=file.name,sourceSha256=hashlib.sha256(original.replace(b'\r\n',b'\n')).hexdigest(),optimizedSha256=hashlib.sha256(out.replace(b'\r\n',b'\n')).hexdigest(),before=len(original),after=len(out),crop=[left,top,right,bottom]))
-(dest/'manifest.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+(root/'design'/'optimized-haesol'/'manifest.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
 print(json.dumps(dict(files=len(report),before=sum(x['before'] for x in report),after=sum(x['after'] for x in report)),ensure_ascii=False))

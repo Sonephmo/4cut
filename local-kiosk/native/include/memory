@@ -1,0 +1,1 @@
+// The SDK operation declarations included by the bridge do not use STL memory.

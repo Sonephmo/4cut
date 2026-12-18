@@ -3,13 +3,12 @@
 interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_ANON_KEY?: string;
-  /** 동숲 변환 fal.ai API 키 — 없으면 mock(지연 후 원본 유지) */
-  readonly VITE_FAL_KEY?: string;
+  readonly VITE_OPERATOR_PIN?: string;
 }
 
 declare global {
   interface Window {
-    /** Electron preload에서만 주입. 브라우저(Vercel)에서는 없음 */
+    /** 현장 키오스크에서 초기화. 웹 배포에서는 없음 */
     kioskApi?: {
       createSession: (payload: { frameId: string; copies: number }) => Promise<{
         uuid: string;

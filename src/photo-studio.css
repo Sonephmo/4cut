@@ -1,0 +1,300 @@
+.photo-studio {
+  container: studio / size;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 300px;
+  color: var(--ink);
+}
+
+.photo-studio button {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: none;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.photo-studio button:disabled { cursor: default; }
+.photo-studio button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.studio-layout {
+  width: min(100%, 195cqh);
+  height: 100%;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: clamp(16px, 5cqmin, 64px);
+  padding-block: clamp(6px, 1.5cqh, 18px);
+}
+
+.studio-preview, .studio-contact {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.studio-sheet {
+  position: relative;
+  width: min(100cqw, 100cqh * var(--sheet-ratio));
+  aspect-ratio: var(--sheet-ratio);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 1px #18233a0f, 0 6px 22px #18233a1c;
+  user-select: none;
+}
+
+.studio-gallery, .studio-edit {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.studio-error {
+  margin: 10px 0 0;
+  text-align: center;
+  color: #b62438;
+  font-size: clamp(14px, 2.5cqmin, 24px);
+  overflow-wrap: anywhere;
+  max-height: 20cqh;
+  overflow: auto;
+}
+
+/* Derive both rows from the print slot ratio, even for the taller Bio frame. */
+.studio-shots {
+  --gap: clamp(8px, 2.8cqmin, 24px);
+  --row-height: calc((100cqh - var(--gap)) / 2);
+  width: min(100cqw, var(--row-height) * var(--shot-ratio) * 3 + 2 * var(--gap));
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.studio-layout--single { grid-template-columns: minmax(0, 1fr); width: min(100%, 245cqh); }
+.studio-layout--single .studio-preview { display: none; }
+.studio-layout--single .studio-shots { --row-height: 100cqh; }
+
+.studio-empty {
+  color: var(--muted);
+  font-size: clamp(15px, 4.5cqmin, 36px);
+  display: grid;
+  place-items: center;
+  gap: .6em;
+  align-content: center;
+  height: 100%;
+}
+
+.photo-studio .studio-shot {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--shot-ratio);
+  overflow: hidden;
+  border-radius: clamp(10px, 2.5cqmin, 24px);
+  background: var(--line);
+}
+
+.studio-photo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.studio-order {
+  position: absolute;
+  top: 6%;
+  right: 6%;
+  display: grid;
+  place-items: center;
+  width: clamp(24px, 8cqmin, 56px);
+  aspect-ratio: 1;
+  background: #18233a3d;
+  border: 2px solid white;
+  border-radius: 50%;
+  font-size: clamp(14px, 4.5cqmin, 30px);
+  font-weight: 750;
+  color: white;
+  box-shadow: 0 2px 6px #18233a26;
+}
+
+.studio-shot[aria-pressed=true] .studio-order { background: var(--blue); }
+.studio-shot[aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: clamp(3px, .85cqmin, 7px) solid var(--blue);
+  border-radius: inherit;
+}
+
+.studio-layout--editor {
+  width: min(100%, 175cqh);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  gap: clamp(20px, 8cqmin, 96px);
+}
+
+.studio-edit { gap: clamp(8px, 2cqmin, 28px); }
+.studio-sticker {
+  position: absolute;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.photo-studio .studio-placement {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.studio-placement:active { cursor: grabbing; }
+.photo-studio .studio-placement:focus-visible { outline-offset: -3px; }
+.studio-placement .studio-sticker {
+  outline: 2px dashed var(--blue);
+  border-radius: 12%;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.studio-tools {
+  display: flex;
+  justify-content: center;
+  gap: clamp(8px, 2cqmin, 20px);
+}
+
+.studio-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35em;
+  min-height: clamp(44px, 8cqmin, 78px);
+  padding: .55em 1em;
+  font-size: clamp(14px, 2.8cqmin, 26px);
+  white-space: nowrap;
+  font-weight: 700;
+  border-radius: 100px;
+  border: 1px solid var(--line);
+  background: white;
+}
+
+.studio-tools button:last-child {
+  background: #e7efff;
+  color: var(--blue);
+  border-color: #e7efff;
+}
+
+.studio-tools button:disabled { color: var(--muted); background: #f2f4f8; border-color: var(--line); }
+
+.studio-palette {
+  container-type: size;
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  gap: clamp(6px, 1.5cqmin, 20px);
+}
+
+.studio-palette h2 {
+  display: flex;
+  gap: .7em;
+  align-items: baseline;
+  margin: 0;
+  font-size: clamp(17px, 3.8cqmin, 32px);
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.studio-palette h2 span {
+  color: var(--muted);
+  font-size: clamp(13px, 2.8cqmin, 24px);
+  font-weight: 500;
+  word-break: keep-all;
+}
+
+.studio-colors, .studio-stickers {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  column-gap: clamp(4px, 1.2cqw, 12px);
+}
+
+.studio-colors button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(44px, 10cqh, 82px);
+  border-radius: 12px;
+}
+
+.studio-colors span {
+  width: clamp(28px, 7.2cqh, 64px);
+  max-width: 82%;
+  flex-shrink: 0;
+  aspect-ratio: 1;
+  box-shadow: inset 0 0 0 1px #18233a1f;
+  border-radius: 50%;
+}
+
+.studio-colors [aria-pressed=true] span {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.studio-stickers {
+  align-content: start;
+  grid-auto-rows: max(44px, calc((100% - 4 * var(--row-gap)) / 5));
+  --row-gap: clamp(4px, 1.1cqmin, 12px);
+  row-gap: var(--row-gap);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.studio-stickers button {
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  border-radius: clamp(10px, 2cqmin, 20px);
+  background: white;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.studio-stickers img {
+  width: 85%;
+  height: 85%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.studio-stickers [aria-pressed=true] {
+  background: #eaf1ff;
+  box-shadow: inset 0 0 0 3px var(--blue);
+}
+
+.photo-studio .studio-stickers button:focus-visible { outline-offset: -3px; }
+
+@container studio (max-aspect-ratio: 6/5) or (max-width: 580px) {
+  .studio-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.24fr) minmax(0, 1fr);
+    width: 100%;
+    gap: clamp(12px, 3.5cqmin, 38px);
+  }
+  .studio-layout--single { grid-template-rows: minmax(0, 2.6fr) minmax(0, 1fr); }
+  .studio-layout--single .studio-preview { display: grid; }
+  .studio-layout--editor { grid-template-rows: minmax(0, 1.1fr) minmax(222px, 1fr); }
+}
+
+@media (max-width: 660px) {
+  .photo-studio:has(.studio-edit) { min-height: 475px; }
+}

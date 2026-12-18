@@ -1,0 +1,18 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetStdHandle
+ReadFile
+WriteFile
+CreateFileW
+CloseHandle
+CreateEventW
+SetEvent
+ResetEvent
+WaitForSingleObject
+Sleep
+ExitProcess
+GetProcessHeap
+HeapAlloc
+HeapFree
+WideCharToMultiByte
+MultiByteToWideChar

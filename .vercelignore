@@ -6,3 +6,8 @@ printer-app/
 design/tsx design/
 build/
 .env
+.env.*
+local-kiosk/
+dist-kiosk/
+design/
+*.cmd

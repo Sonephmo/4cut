@@ -1,11 +1,22 @@
 /**
  * fal.ai google/nano-banana-lite/edit 모델 호출 클라이언트
- * VITE_FAL_KEY 환경변수 필요.
+ * 웹 운영자가 현재 탭에 입력한 키만 사용하고 새로고침하면 지운다.
  *
  * fal.run 동기 응답과 큐(비동기) 응답을 모두 처리한다.
  * 큐 응답(request_id)인 경우 완료될 때까지 폴링한다.
  */
 
+import { createFalClient } from "@fal-ai/client";
+// Keep web credentials out of the static bundle and persistent browser storage.
+let webKey = "";
+export function setWebAiKey(key: string) { webKey = key.trim(); }
+export function hasWebAiKey() { return webKey.length > 0; }
+
+export async function uploadImageForFal(blob: Blob): Promise<string> {
+  const key = webKey;
+  if (!key) throw new Error("FAL_KEY_MISSING");
+  return createFalClient({ credentials: key }).storage.upload(blob);
+}
 const FAL_ENDPOINT = "https://fal.run/google/nano-banana-lite/edit";
 const FAL_QUEUE_BASE = "https://queue.fal.run/google/nano-banana-lite";
 const POLL_INTERVAL_MS = 1500;
@@ -64,8 +75,8 @@ export async function transformWithFal(params: {
   imageUrl: string;
   prompt: string;
 }): Promise<FalTransformResult> {
-  const key = import.meta.env.VITE_FAL_KEY;
-  if (!key) throw new Error("FAL_KEY_MISSING: VITE_FAL_KEY 환경변수를 설정하세요.");
+  const key = webKey;
+  if (!key) throw new Error("운영자 설정에서 AI 변환 키를 입력해 주세요.");
 
   const response = await fetch(FAL_ENDPOINT, {
     method: "POST",

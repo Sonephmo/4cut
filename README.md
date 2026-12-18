@@ -1,49 +1,50 @@
-# HAESOL 4CUT Kiosk
+# 해솔네컷 1.0
 
-Electron + React + TypeScript scaffold for the 4cut booth app.
+차의과학대학교 포토부스입니다. 세로 키오스크와 태블릿을 우선으로 설계했고 가로 화면에서도 촬영과 편집을 할 수 있습니다. 홈은 [인생네컷 UX 디자인](https://ditoday.com/project/인생네컷-ux-디자인/)의 컬러 타일 구성을 참고했습니다.
 
-## Current scope
-- Main flow screen skeleton.
-- Shooting timer pipeline implemented (`10s` countdown + `2s` gap, total `10` shots).
-- Camera preview + shot capture (browser media API) wired in shooting flow.
-- Main IPC extended:
-  - `shots:save`
-  - `shots:list`
-  - `job:start`
-  - `job:status`
-- `job:start` now executes a real async path:
-  - compose output file (`sharp`, 4x6 2x2 template)
-  - call silent print window
-  - report `FAILED_PRINT` on error
-- Operator overlay added:
-  - open with `Ctrl + Alt + O`
-  - PIN verification through IPC (`OPERATOR_PIN`)
-  - printer list / printer selection persistence
-  - force home / app restart
-  - test print / failed session retry
-- Fixed UX decisions:
-  - `5_loading` and `7_printing` are split.
-  - Shooting timing target is countdown `10s` + shot gap `2s`.
-  - Operator PIN is environment-driven (`OPERATOR_PIN`).
-- Minimal IPC:
-  - `session:create`
-  - `session:get`
-- Camera capture and selection ordering are implemented in renderer.
+| 프레임 | 촬영과 선택 | 옵션 |
+| --- | --- | --- |
+| 해솔 프레임 | 6장 중 4장 | 배경색 14가지와 해솔이 스티커 35개 |
+| 기본 프레임 | 6장 중 4장 | 블랙, 화이트 |
+| 차병헌 ♥ 비오 | 6장 중 4장 | 블랙, 핑크 |
+| 차대의숲 | 3장 중 1장 | AI 변환 |
+| 차의카와 | 3장 중 1장 | 사람형, 동물형 AI 변환 |
 
-## Setup
-1. Copy `.env.example` to `.env`.
-2. Install dependencies:
-   - `npm install`
-3. Run dev renderer (or attach Electron separately):
-   - `npm run dev`
+해솔과 차대의숲에서 인쇄 매수를 고르다 뒤로 가면 홈으로 돌아갑니다. 다른 세 프레임은 직전에 선택한 색상이나 캐릭터 화면으로 돌아갑니다.
 
-## Build
-- `npm run build`
+## 장비 없이 확인하기
 
-## Notes
-- Electron runtime wiring for full local desktop execution is scaffolded in `electron/`.
-- Local shot saving is wired in `electron/main.ts` under `%APPDATA%/HaesolNecut` (or `LOCAL_DATA_DIR`).
-- Real print call is wired with hidden print window (`electron/printWindow.ts`).
-- Failed print queue persists at `%APPDATA%/HaesolNecut/queue/failed-jobs.json`.
-- Printer setting persists at `%APPDATA%/HaesolNecut/settings.json`.
-- Field validation checklist is documented in `RUNBOOK.md`.
+Node.js 24와 npm을 사용합니다. 저장소 루트에서 실행하세요.
+
+```powershell
+npm ci
+npm run build:local
+node local-kiosk/tests/preview-server.mjs
+```
+
+[테스트 화면](http://127.0.0.1:8790/)에서 해솔 프레임을 골라 촬영부터 인쇄 파일 생성까지 확인할 수 있습니다. 테스트 패턴을 사용하며 카메라와 프린터를 작동시키거나 유료 AI 변환을 호출하지 않습니다. 결과 파일은 `local-kiosk/test-output/browser/sessions/<세션>/final.png`에 남습니다. 종료하려면 Ctrl+C를 누릅니다.
+
+## 현장 운영
+
+Windows 11 x64, Sony α7 IV, Canon SELPHY CP1500 조합을 기준으로 합니다. SDK, 드라이버, 실행 파일은 저장소에서 제외합니다. 카메라 모듈 빌드에는 `local-kiosk/vendor/simple-cli`의 Sony Camera Remote SDK와 `local-kiosk/vendor/zig`의 Zig 0.14.1이 필요합니다.
+
+1. [로컬 개발 안내](local-kiosk/README.md)에 따라 의존성을 준비하고 `npm run build:local`과 `npm run build:camera`를 실행합니다.
+2. `해솔네컷-로컬실행.cmd`로 [현장 화면](http://127.0.0.1:8787/)을 엽니다. 오른쪽 위 톱니바퀴에서 운영자 설정을 엽니다. 최초 실행 시 생성되는 PIN은 `local-kiosk/operator-pin.txt`에서 확인합니다.
+3. [설치와 운영 안내](local-kiosk/docs/00_설치와_운영_안내.md)에 따라 카메라와 프린터를 연결하고 실제 촬영과 종이 출력을 확인합니다. 인쇄 접수 후에는 프린터에서 출력물을 확인하세요.
+4. 작업이 끝나면 `해솔네컷-로컬종료.cmd`로 종료합니다.
+
+AI 프레임은 선택한 사진을 외부 fal 서비스에 전송합니다. 인터넷과 유효한 키가 필요합니다. 환경변수 `FAL_KEY`를 설정하거나 `local-kiosk/config.example.json`을 `local-kiosk/config.json`으로 복사해 키를 입력하세요. 원본과 결과는 `local-kiosk/data`에 저장합니다. 이 폴더와 설정 파일, PIN은 공유하지 마세요.
+
+## 웹 버전
+
+`npm run dev`로 개발 서버를 시작하고 `npm run build`로 웹 배포 파일을 만듭니다. 브라우저 카메라 권한이 필요합니다. 웹 인쇄는 [Supabase](supabase/README.md)와 [인쇄 앱](printer-app/README.md)을 사용합니다.
+
+- [.env.example](.env.example)을 참고하세요. 브라우저에는 Supabase 공개용 키만 지정합니다. 서비스 역할 키는 인쇄 앱에서만 사용합니다.
+- `VITE_OPERATOR_PIN`을 지정하면 웹 운영자 설정을 열 수 있습니다. 이 값은 브라우저에 노출되므로 서버 접근 권한을 제어하는 용도로 쓰지 마세요.
+- 웹 AI 변환은 신뢰하는 기기에서 운영자 설정에 키를 입력해 사용합니다. 새로고침하거나 탭을 닫으면 키가 지워집니다. 웹 배포 파일에 fal 키를 넣지 않습니다.
+
+## 테스트와 이전 버전
+
+`npm run test:flow`는 화면 전환과 프레임 에셋을, `npm run test:local`은 로컬 촬영·인쇄·AI 작업을 검사합니다. Windows에서 카메라 모듈을 빌드한 경우 SDK 연결 검사도 실행됩니다.
+
+초기 Python판과 pr4cut은 [구버전 보관 브랜치](https://github.com/Sonephmo/4cut/tree/codex/archive-pre-1.0)에서 확인할 수 있습니다. 기존 PRD, TRD, UXUI, RUNBOOK 문서에는 이전 버전의 기획이 포함되어 있습니다. 1.0 설치와 운영에는 위 안내를 사용하세요.

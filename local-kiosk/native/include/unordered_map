@@ -1,0 +1,3 @@
+// Parse only the unused E-framing declarations in Sony's aggregate header.
+// This bridge never constructs those types or passes STL objects to the DLL.
+namespace std { template<class Key, class Value> class unordered_map {}; }
