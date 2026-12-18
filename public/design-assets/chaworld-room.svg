@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 108" width="384" height="216" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="paper" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path fill="#bcdffc" d="M0 0H12V12H0z"/>
+      <path fill="#d0eeff" d="M0 0H4V12H0z"/>
+      <path fill="#f6fbff" d="M8 4h1v1h1v1H9v1H8V6H7V5h1z"/>
+    </pattern>
+    <pattern id="wall" width="15" height="14" patternUnits="userSpaceOnUse">
+      <path fill="#dfd7fc" d="M0 0H15V14H0z"/>
+      <path fill="#eee7ff" d="M0 0H3V14H0z"/>
+      <path fill="#fff9ff" d="M7 6h2v1h1V6h2v2h-1v1h-1v1H9V9H8V8H7z"/>
+    </pattern>
+    <path id="shine" d="M0-6h2v4h2v1h3v2H4v1H2v4H0V2h-2V1h-3v-2h3v-1h2z"/>
+    <path id="heart" d="M1 0h3v1h1v1h1V1h1V0h3v1h1v4h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V1h1z"/>
+  </defs>
+
+  <!-- Wallpaper, top trim, and two walls meeting at the back corner. -->
+  <g stroke="#5269a1" stroke-width="1.5" stroke-linejoin="round">
+    <path fill="#8eb4e8" d="M3 32 96 1l93 31v43l-93 31L3 75z"/>
+    <path fill="#e7faff" d="M3 32 96 1l93 31-4 2L96 5 7 34z"/>
+  </g>
+  <g transform="matrix(1 -.33333 0 1 6 33)">
+    <path fill="url(#paper)" d="M0 0h90v40H0z"/>
+    <path fill="#fbfdff" d="M0 36h90v4H0z"/>
+    <path fill="#89a9dd" d="M0 0h90v2H0zM0 35h90v1H0z"/>
+    <!-- Cloud window with gathered curtains. -->
+    <path fill="#8ca6dd" d="M14 7h51v23H14z"/>
+    <path fill="#fdfaff" stroke="#6377ae" d="M13 5h49v23H13z"/>
+    <path fill="#78bdfb" d="M16 8h43v17H16z"/>
+    <path fill="#9edfff" d="M16 15h43v10H16z"/>
+    <path fill="#ffec81" d="M46 11h5v1h1v4h-1v1h-5v-1h-1v-4h1z"/>
+    <path fill="#fff" d="M17 17h6v-3h2v-2h5v1h2v3h2v1h3v3H17zM40 22h4v-2h4v-2h5v-1h6v8H40zM36 7h3v20h-3z"/>
+    <path fill="#fff1fb" stroke="#946799" d="M11 5h12v4h-1v4h-2v4h-2v3h2v6h-9zM64 5H52v4h1v4h2v4h2v3h-2v6h9z"/>
+    <path fill="#ffacc5" d="M12 6h7v4h-1v3h-1v4h-5zM12 20h5v5h-5zM63 6h-7v4h1v3h1v4h5zM63 20h-5v5h5z"/>
+    <path fill="#df749a" d="M11 17h8v3h-8zM56 17h8v3h-8z"/>
+    <path fill="#fff7fc" stroke="#6377ae" d="M9 26h57v3H9z"/>
+    <path fill="#f9b8d0" stroke="#946799" d="M9 4h57v3H9z"/>
+  </g>
+  <g transform="matrix(1 .33333 0 1 96 3)">
+    <path fill="url(#wall)" d="M0 0h90v40H0z"/>
+    <path fill="#b3a9e2" d="M0 0h90v2H0zM0 35h90v1H0z"/>
+    <path fill="#fff5ff" d="M0 36h90v4H0z"/>
+    <!-- Little daisy clock and a floating bookshelf. -->
+    <path fill="#fffaf0" stroke="#77649d" d="M9 4h8v2h2v2h2v8h-2v2h-2v2H9v-2H7v-2H5V8h2V6h2z"/>
+    <path stroke="#756399" stroke-width="2" fill="none" d="M13 7v5h4"/>
+    <path fill="#fc8daa" d="M12 11h3v3h-3z"/>
+    <path fill="#b0a1df" d="M54 20h30v5H54z"/>
+    <path fill="#fff6dc" stroke="#78629c" d="M52 17h31v4H52z"/>
+    <path fill="#ff91b3" stroke="#a85990" d="M57 7h4v10h-4z"/>
+    <path fill="#7bcbea" stroke="#507cb0" d="M61 5h5v12h-5z"/>
+    <path fill="#ffda75" stroke="#bc817b" d="m66 8 4-1 3 9-4 1z"/>
+    <path fill="#fff" d="M58 9h2v2h-2zM62 12h3v2h-3z"/>
+    <path fill="#fff7fb" stroke="#826393" d="M75 11h5v6h-5z"/>
+    <path fill="#6bc393" d="M77 12h-2V9h-2V7h3v2h2V6h3v3h-2v3z"/>
+  </g>
+  <path fill="#828bc1" d="M95 4h2v39h-2z"/>
+  <path fill="#ffe8c9" stroke="#a07791" d="M6 73 96 43l90 30-90 30z"/>
+  <path fill="#ffdab9" d="m6 73 18-6 90 30-18 6zM42 61l18-6 90 30-18 6zM78 49l18-6 90 30-18 6z"/>
+  <path stroke="#eab58e" fill="none" d="m24 67 90 30M42 61l90 30M60 55l90 30M78 49l90 30M60 91l18-6m45-15 18-6M96 79l18-6"/>
+  <path fill="none" stroke="#fff9ee" d="m6 74 90 30 90-30"/>
+
+  <!-- Scalloped blue rug. -->
+  <path fill="#dfa997" d="M72 74h52v3h9v3h6v7h-7v3h-9v3h-11v2H83v-2H70v-3h-9v-3h-6v-7h8v-3h9z"/>
+  <path fill="#7cbcff" stroke="#527bc3" d="M77 68h41v3h10v3h7v3h4v7h-5v3h-8v3h-11v2H80v-2H68v-3h-9v-3h-5v-7h5v-3h7v-3h11z"/>
+  <path fill="#a7e6ff" stroke="#ecfbff" stroke-width="2" d="M79 71h36v2h10v3h7v2h3v5h-6v2h-8v2h-10v2H83v-2H72v-2h-9v-2h-5v-5h5v-2h7v-3h9z"/>
+  <path fill="#fff" d="M90 73h8v3h7v-1h7v3h-5v2h8v3h-10v3h-7v-2h-6v2h-8v-3h-7v-3h7v-2h-4v-3h8v1h2z"/>
+  <path fill="#ffcf50" d="M91 78h10v1h2v3H89v-3h2z"/>
+
+  <!-- Flowerpot beside the couch. -->
+  <path fill="#bf91a9" d="m72 55 15-5 14 4-14 5z"/>
+  <path fill="#fff2ba" stroke="#9f6585" d="M77 44h16l-2 11H79z"/>
+  <path fill="#fe9fa2" d="M77 45h16v3H77zM81 49h2v5h-2z"/>
+  <path fill="#6ccba3" stroke="#368c87" d="M84 46v-5h-6v-2h-3v-5h5v2h4V23h2v15h3v-3h6v5h-3v2h-6v4z"/>
+  <path fill="#ffadcb" stroke="#995a91" d="M82 17h6v4h5v6h-4v4h-7v-4h-5v-6h5z"/>
+  <path fill="#fff17e" d="M82 22h6v5h-6z"/>
+
+  <!-- Strawberry sofa with a heart cushion. -->
+  <path fill="#bf91a9" d="m20 74 48-16 26 9-48 16z"/>
+  <g stroke="#94547c" stroke-width="1.5" stroke-linejoin="round">
+    <path fill="#ffbad4" d="M18 71V55l3-3 41-14 6 2v17l19 6v5L42 82z"/>
+    <path fill="#fa8db7" d="M26 72V57l42-15v14L26 72z"/>
+    <path fill="#ffe3e7" d="m26 70 42-14 19 6-44 15z"/>
+    <path fill="#fd93bb" d="M42 75 87 60v8L42 83z"/>
+    <path fill="#ffb2cb" d="M17 64v-4l4-2 24 8v15l-4 2-24-8zM64 47l5-2 19 7v15l-5 2V57l-19-6z"/>
+  </g>
+  <path stroke="#fff0f2" stroke-width="2" fill="none" d="m21 54 41-14M20 61l20 7v11m28-31 16 6"/>
+  <path stroke="#c0588d" d="m45 51 1 13 16 5M40 68l4-2m39-10 4-3"/>
+  <path fill="#fff5fb" stroke="#96639c" d="M36 55l13-4 5 12-14 5z"/>
+  <use href="#heart" transform="matrix(.74 -.2 .2 .74 40 57)" fill="#fc709b"/>
+  <path fill="#ffe58a" stroke="#af7487" d="m51 53 10-4 6 10-11 4z"/>
+
+  <!-- Writing desk, drawers, keyboard, pencil cup. -->
+  <path fill="#d5a59d" d="m93 57 21-7 59 19-21 7z"/>
+  <g stroke="#6f6899" stroke-width="1.5" stroke-linejoin="round">
+    <path fill="#a0b7ea" d="m97 43 5 1v13l-5-2zM146 59l22-7v15l-22 7z"/>
+    <path fill="#d5e7ff" d="m132 53 17 5v16l-17-6z"/>
+    <path fill="#ffe7c8" d="m95 40 20-7 56 19-20 7z"/>
+    <path fill="#ffc1a4" d="m95 40 56 19v4L95 44z"/>
+    <path fill="#db97a8" d="m151 59 20-7v4l-20 7z"/>
+  </g>
+  <path stroke="#7474a5" d="m132 61 17 6m-11-7 5 2m-5 4 5 2"/>
+  <path fill="#fdfdff" stroke="#8a7fa8" d="m103 42 6-2 23 8-6 2z"/>
+  <path stroke="#91a8dc" stroke-dasharray="2 1" stroke-width="2" d="m108 42 18 6"/>
+  <path fill="#fffaf7" stroke="#b98eaa" d="m132 51 4-2 6 2-3 2z"/>
+  <path stroke="#f0688e" stroke-width="2" d="m151 46-3-10"/>
+  <path stroke="#4b93d7" stroke-width="2" d="m153 46 3-12"/>
+  <path fill="#ffd976" stroke="#a67385" d="M147 41h11l-2 10h-7z"/>
+  <path fill="#fff" d="M150 43h2v5h-2z"/>
+
+  <!-- Chunky blueberry CRT. -->
+  <g transform="matrix(1 .33333 0 1 111 19)" stroke="#485b91" stroke-width="1.5" stroke-linejoin="round">
+    <path fill="#7198df" d="m4 20 28-4v5l-8 5H4z"/>
+    <path fill="#fff" d="m1 0 10-6h24l3 2-10 7z"/>
+    <path fill="#7ba3e5" d="m27 2 11-6v19l-10 6z"/>
+    <path fill="#c6e5ff" d="M1 0h25v2h2v18h-2v2H1v-2h-2V2h2z"/>
+    <path fill="#36447a" d="M4 3h17v1h2v12h-2v1H4v-1H3V4h1z"/>
+    <path fill="#fff" stroke="none" d="M4 1h18v1H4zM5 5h3v1H6v2H5z"/>
+    <use href="#heart" x="8" y="5" fill="#ff476c" stroke="none"/>
+    <path stroke="none" fill="#ffbccb" d="M10 6h2v2h-2zM23 18h2v2h-2z"/>
+    <path stroke="#6b8dcc" d="M4 19h6m2 0h6"/>
+    <path d="M31 4v5m2-6v5m2-6v5"/>
+  </g>
+
+  <!-- Swivel chair in front of the desk. -->
+  <path stroke="#5b668f" stroke-width="3" fill="none" d="M123 68v11l-10 3m10-3 10 4m-10-4v6"/>
+  <g fill="#86abef" stroke="#51669a" stroke-width="1.5" stroke-linejoin="round">
+    <path d="m110 66 13-5 16 5v4l-13 5-16-5z"/>
+    <path fill="#c1edff" d="m110 66 13-5 16 5-13 5z"/>
+    <path d="M109 57v-2l3-1 15 5 1 3v10l-3 1-16-5z"/>
+  </g>
+  <path stroke="#dbf8ff" stroke-width="2" d="m111 56 14 5"/>
+  <use href="#heart" transform="matrix(.72 .24 0 .72 114 60)" fill="#fff3f8"/>
+
+  <!-- A tiny cat dozing next to the desk. -->
+  <path fill="#d49c9c" d="m143 78 9-3h17l-8 4h-17z"/>
+  <path fill="#fffcf5" stroke="#876688" stroke-width="1.5" stroke-linejoin="round"
+    d="M146 76V65l5 4h4l4-4v4h6v2h4v4h-4v2h-5v2h-12v-3z"/>
+  <path fill="#f9b482" d="M147 67l4 3v2h-4zM157 69h2v3h-2zM163 70h3v4h-3z"/>
+  <path stroke="#80587b" d="M148 73h3m3 0h3m-6 2h2m6-1v3"/>
+  <path fill="#ff9aaf" d="M147 74h2v1h-2zM156 74h2v1h-2z"/>
+
+  <use href="#shine" x="21" y="16" fill="#ff94b7"/>
+  <use href="#shine" transform="translate(33 8) scale(.5)" fill="#77acf8"/>
+  <use href="#shine" x="165" y="14" fill="#ffcb50"/>
+  <use href="#shine" transform="translate(178 20) scale(.55)" fill="#ee9ddd"/>
+</svg>

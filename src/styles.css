@@ -41,7 +41,7 @@ button:disabled { cursor: default; }
 button:not(:disabled):active { transform: scale(.975); }
 button:focus-visible { outline: 4px solid #0047dc; outline-offset: 3px; }
 button img { user-select: none; -webkit-user-drag: none; }
-button svg { flex: none; width: 1.2em; height: 1.2em; }
+button > svg { flex: none; width: 1.2em; height: 1.2em; }
 h1, h2, strong { font-weight: 830; letter-spacing: -.055em; line-height: 1.22; }
 .app-viewport {
   display: flex;
@@ -164,13 +164,12 @@ h1, h2, strong { font-weight: 830; letter-spacing: -.055em; line-height: 1.22; }
   border: clamp(3px, .5vmin, 7px) solid transparent;
 }
 .choice-photo { flex: 1; min-height: 0; width: 100%; }
-.sample-print { display: block; }
-.sample-print > svg { width: 100%; height: 100%; }
-.choice-photo .sample-print { height: 100%; }
+.sample-print { position: relative; display: block; min-width: 0; }
+.sample-print > svg, .sample-print > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.sample-print > .sample-stickers { position: absolute; inset: 0; pointer-events: none; }
+.choice-photo .sample-print { width: 100%; height: 100%; }
 .choice-photo .sample-print, .order-preview .sample-print { filter: drop-shadow(0 .35em .6em #12183e25); }
 .order-preview .sample-print { width: 88%; height: 76%; min-height: 0; }
-.choice-photo img { height: 100%; max-width: 100%; object-fit: contain; filter: drop-shadow(0 3px 9px #1a264423); }
-[data-step=CHIIKAWA_STYLE_SELECT] .choice-photo img { aspect-ratio: 4/5; object-fit: cover; border-radius: .7em; }
 .choice-label, .order-preview strong { font-size: 1.35rem; }
 .choice-label { display: flex; align-items: center; gap: .45em; }
 .choice-check {
@@ -211,10 +210,6 @@ h1, h2, strong { font-weight: 830; letter-spacing: -.055em; line-height: 1.22; }
 .order-preview.tile-bio { background: #ffeaee; }
 .order-preview.tile-forest { background: #e4efd7; }
 .order-preview.tile-chiikawa { background: #fff1f4; }
-.order-preview.tile-haesol img { clip-path: inset(0 0 0 0 round 0 0 .6em .6em); }
-.order-preview img { min-height: 0; max-width: 75%; max-height: 72%; object-fit: contain; filter: drop-shadow(0 .4em .6em #08194925); }
-
-.order-preview.tile-forest img, .order-preview.tile-chiikawa img { aspect-ratio: 4/5; object-fit: cover; border-radius: 1rem; }
 .counter h2 { font-size: 1.45rem; }
 .stepper { gap: 1em; }
 .stepper button { width: clamp(50px, 8vmin, 92px); border: 2px solid var(--ink); }

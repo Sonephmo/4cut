@@ -55,3 +55,27 @@ test("menu examples do not fill any real or empty photo slots", async () => {
     assert.doesNotMatch(selected, /studio-sample/);
   }
 });
+
+test("the main pair leads five printable cards, with a noninteractive Cha World teaser", async () => {
+  const { outputFiles } = await build({
+    entryPoints: ["src/Home.tsx"], bundle: true, write: false, format: "esm",
+    jsx: "automatic", loader: { ".css": "empty" },
+    define: { "process.env.NODE_ENV": '"production"', "import.meta.env.MODE": '"production"' },
+    plugins: [{
+      name: "shared-react",
+      setup(builder) {
+        builder.onResolve({ filter: /^react(-dom)?(\/.*)?$/ }, ({ path }) =>
+          ({ path: import.meta.resolve(path), external: true }));
+      },
+    }],
+  });
+  const { Home } = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
+  const { createElement } = await import("react");
+  const html = renderToStaticMarkup(createElement(Home, { onSelect() {} }));
+  const cards = html.match(/<button class="showcase frame-.*?<\/button>/gs);
+  assert.equal(cards.length, 5);
+  assert.match(cards[0], /frame-bio/);
+  for (const card of cards) assert.match(card, /class="sample-print"/);
+  assert.match(html, /차의월드.*COMING SOON/s);
+  assert.doesNotMatch(html, /<button[^>]*chaworld|이용 방법|\/api\/print-samples/);
+});

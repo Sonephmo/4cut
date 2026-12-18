@@ -1,15 +1,9 @@
-/* Local Latin subsets for the display lettering on the cover and forest frame. */
+/* Local Latin subsets for the display lettering on the home cards. */
 @font-face {
   font-family: Montserrat;
   font-weight: 100 900;
   font-display: swap;
   src: url("@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2") format("woff2");
-}
-@font-face {
-  font-family: Fraunces;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url("@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2") format("woff2");
 }
 
 .app-viewport:has(.home) { background: #f2f2f5; }
@@ -73,11 +67,11 @@
   grid-template: minmax(0, 1fr) min(29.1vw, 27dvh, 352px) / minmax(0, 1fr);
 }
 .collection-top {
-  grid-template: "cover cover" 1.52fr "bio chiikawa" 1fr "discovery discovery" .76fr / 1fr 1fr;
+  grid-template: "cover cover" 1.52fr "haesol chiikawa" 1fr "discovery discovery" .76fr / 1fr 1fr;
 }
 .collection-bottom {
   container-type: size;
-  grid-template: "basic forest instructions" minmax(0, 1fr) / 1fr 1fr 1fr;
+  grid-template: "basic forest world" minmax(0, 1fr) / 1fr 1fr 1fr;
 }
 .showcase {
   background-color: #fff;
@@ -111,108 +105,121 @@
   white-space: nowrap;
   letter-spacing: -.025em;
 }
-.showcase img, .basic-prints, .phone-sample, .mix { transition: scale .38s cubic-bezier(.2,.77,.23,1); }
+button.showcase img, .print-pair, .character-pair, .mix { transition: scale .38s cubic-bezier(.2,.77,.23,1); }
 @media (hover: hover) {
-  .showcase:hover { transform: translateY(-2px); box-shadow: 0 .72vmin 2.25vmin #181c3717; }
-  .showcase:hover :is(.cover-collage img,.basic-prints,.mix,.phone-sample),
-  .showcase:hover > img { scale: 1.045; }
+  button.showcase:hover { transform: translateY(-2px); box-shadow: 0 .72vmin 2.25vmin #181c3717; }
+  .showcase:hover :is(.cover-collage > img,.print-pair,.mix,.character-pair) { scale: 1.045; }
 }
 
-/* The lead image and the lettering share one continuous print surface. */
-.frame-haesol {
+/* The cover pairs both print colors with the two school mascots. */
+.frame-bio {
   grid-area: cover;
   text-align: left;
-  background: linear-gradient(119deg, #fff 9%, #fcfcfd 46%, #edf1fb 100%);
+  background: linear-gradient(120deg, #fff 5%, #fffaf9 57%, #ffedef);
 }
-.frame-haesol::after {
+.frame-bio::after {
   content: "";
   position: absolute;
   inset: 0;
-  opacity: .057;
+  opacity: .055;
   background: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  pointer-events: none;
 }
 .cover-type {
   position: absolute;
-  font: 830 20.5cqw/.94 var(--gothic);
+  font: 850 23cqw/.9 var(--gothic);
   letter-spacing: -.06em;
   text-align: right;
-  color: #24427f0b;
-  top: -2.6cqw;
-  right: -7.2cqw;
+  color: #da3a580d;
+  top: -3cqw;
+  right: -2.4cqw;
 }
 .cover-caption {
   position: absolute;
   top: 10%;
-  left: 5.3%;
+  left: 5.8%;
   z-index: 1;
 }
 .cover-caption strong {
-  font: 825 min(5.7cqw, 11cqh)/.99 var(--gothic);
-  letter-spacing: -.035em;
+  font: 850 min(7.6cqw, 13cqh)/1 var(--gothic);
+  letter-spacing: -.046em;
 }
 .cover-caption span {
   display: block;
-  color: #37393e;
-  font-size: clamp(12px, min(2.81cqw, 5.12cqh), 40px);
-  margin-top: .78em;
+  color: #453c40;
+  font-size: clamp(11px, min(3cqw, 5.5cqh), 40px);
+  margin-top: .55em;
   letter-spacing: -.035em;
 }
+.cover-caption b { color: #f05a79; }
 .cover-collage { position: absolute; inset: 0; }
-.cover-collage img {
+.cover-collage > img {
   position: absolute;
-  width: min(54cqw, 90cqh);
-  bottom: -10%;
-  right: 1%;
-  transform: rotate(3deg);
-  transform-origin: 50% 75%;
+  width: min(58cqw, 101cqh);
+  bottom: -8%;
+  right: .9%;
+  transform-origin: 50% 78%;
+}
+.showcase .sample-print {
+  position: absolute;
+  filter: drop-shadow(0 .6cqh .75cqh #181c3c17) drop-shadow(0 1.4cqh 3cqh #34243d1f);
 }
 .cover-collage .sample-print {
-  position: absolute;
-  bottom: -18%;
-  width: min(30cqw, 46cqh);
-  right: min(40cqw, 65cqh);
-  box-shadow: 0 1.2cqh 3cqh #24365e26, 0 .35cqh 1cqh #1d203312;
-  transform: rotate(-13deg);
+  width: min(24cqw, 38cqh);
+  bottom: 6%;
+  left: 7%;
+  transform: rotate(-10deg);
 }
-.cover-collage .ink-mark {
-  width: min(9cqw, 16cqh);
-  height: auto;
-  position: absolute;
-  right: min(43cqw, 72cqh);
-  bottom: 71%;
-  color: var(--royal);
-  transform: rotate(-6deg);
+.cover-collage .sample-print + .sample-print {
+  left: min(23cqw, 39cqh);
+  bottom: 5%;
+  transform: rotate(7deg);
 }
 
-/* Two character spotlights and one horizontal recommendation card. */
-.frame-bio { grid-area: bio; }
+/* Each spotlight pairs the character and a complete example print. */
+.frame-haesol { grid-area: haesol; }
 .frame-chiikawa { grid-area: chiikawa; }
-.frame-bio, .frame-chiikawa, .frame-basic, .instructions, .frame-forest {
+.frame-haesol, .frame-chiikawa, .frame-basic, .frame-forest, .chaworld {
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
   align-items: center;
+  justify-content: flex-start;
 }
-.frame-bio strong, .frame-chiikawa strong, .frame-basic strong {
-  margin-top: 11cqh;
+.frame-haesol strong, .frame-chiikawa strong, .frame-basic strong, .frame-forest strong {
+  margin-top: 10.5cqh;
   font: 820 min(10.1cqw, 12cqh)/1 var(--gothic);
   letter-spacing: -.035em;
 }
-.frame-bio > span, .frame-chiikawa > span, .frame-basic > span:first-of-type {
-  margin-top: .48em;
-  color: #444448;
-  font-size: max(11px, min(6.85cqw, 7.5cqh));
-  letter-spacing: -.03em;
+.showcase > strong + span {
+  margin-top: .46em;
+  color: #49474b;
+  font-size: max(11px, min(6.8cqw, 7.8cqh));
+  letter-spacing: -.035em;
 }
-.frame-bio img, .frame-chiikawa img {
+.character-pair {
   position: absolute;
-  height: min(62cqh, 63cqw);
-  width: auto;
-  bottom: -7%;
-  transform-origin: 50% 100%;
+  width: min(100cqw, 125cqh);
+  height: 100%;
+  bottom: 0;
+  transform-origin: bottom center;
 }
-.frame-chiikawa img { height: min(66cqh, 73cqw); bottom: -13%; transform: rotate(7deg); }
+.character-pair .sample-print {
+  width: min(35cqw, 34.5cqh);
+  left: 17%;
+  bottom: 5%;
+  transform: rotate(-9deg);
+}
+.character-pair > img {
+  position: absolute;
+  height: min(73cqh, 76cqw);
+  bottom: -12%;
+  left: 46%;
+}
+.frame-chiikawa .character-pair > img {
+  height: min(66cqh, 69cqw);
+  bottom: -8%;
+  left: 48%;
+  transform: rotate(8deg);
+}
 .discovery { grid-area: discovery; text-align: left; }
 .discovery-copy {
   position: absolute;
@@ -251,85 +258,60 @@
 .mix span:nth-child(3) { width: 29%; top: 0; right: 24%; }
 .mix span:nth-child(3) img { object-position: center 60%; }
 
-/* The lower shelf pairs an arch with a round, typeset forest print. */
-.frame-basic {
-  grid-area: basic;
-  border-radius: 50% 50% var(--corner) var(--corner) / min(16cqw, 60%) min(16cqw, 60%) var(--corner) var(--corner);
+/* The two arches show the same paper shapes as the color and quantity steps. */
+.frame-basic { grid-area: basic; color: var(--royal); }
+.frame-forest { grid-area: forest; color: #238251; }
+.frame-basic, .frame-forest {
+  border-radius: 50% 50% var(--corner) var(--corner) / min(16cqw, 52%) min(16cqw, 52%) var(--corner) var(--corner);
 }
-.frame-basic strong {
-  margin-top: min(18cqw, 22cqh);
-  font-size: min(10.2cqw, 12.5cqh);
-  color: var(--royal);
+.collection-bottom .showcase > strong {
+  margin-top: min(14cqw, 14.5cqh);
+  font-size: min(9.2cqw, 10.8cqh);
 }
-.frame-basic > span:first-of-type { font-size: max(10px, min(4.9cqw, 6cqh)); }
-.basic-prints { position: absolute; inset: 0; transform-origin: center bottom; }
-.basic-prints .sample-print {
+.collection-bottom .showcase > strong + span { font-size: max(10px, min(5.4cqw, 6.5cqh)); }
+.print-pair {
   position: absolute;
-  width: min(44cqw, 53cqh);
-  top: 58%;
-  left: 14%;
-  transform: rotate(-12deg);
-  box-shadow: 0 .7cqh 3cqh #23283c30;
+  width: min(100cqw, 118cqh);
+  height: 100%;
+  transform-origin: center bottom;
 }
-.basic-prints .sample-print + .sample-print { left: 43%; top: 55%; transform: rotate(10deg); }
-.frame-forest {
-  grid-area: forest;
-  place-self: start center;
-  width: min(100%, 132cqh);
-  height: auto;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #a3c476;
-  color: white;
+.print-pair .sample-print {
+  width: min(37cqw, 34.5cqh);
+  bottom: 5.25%;
+  left: 19%;
+  transform: rotate(-10deg);
 }
-.frame-forest > span {
+.print-pair .sample-print + .sample-print { right: 19%; left: auto; transform: rotate(9deg); }
+
+/* A static preview, deliberately outside of the selectable modes. */
+.chaworld {
+  grid-area: world;
+  background-color: #f1faff;
+  background-image: linear-gradient(#7eafd526 1px, transparent 1px), linear-gradient(90deg, #7eafd526 1px, transparent 1px);
+  background-size: max(12px, 6.5cqh) max(12px, 6.5cqh);
+  text-align: center;
+}
+.chaworld-title { margin-top: min(12cqw, 12cqh); }
+.chaworld-title strong {
+  font-size: max(17px, min(11.6cqw, 13.5cqh));
+  color: #246190;
+  letter-spacing: -.06em;
+  font-weight: 890;
+  line-height: 1.1;
+}
+.chaworld-title span {
+  display: block;
+  margin-top: .55em;
+  color: #b5386b;
+  font: 800 max(10px, min(5.2cqw, 6.25cqh))/1.1 var(--gothic);
+  letter-spacing: .08em;
+}
+.chaworld > img {
   position: absolute;
-  top: 15.5%;
-  font-weight: 630;
-  color: #263c16;
-  font-size: max(10px, 5.45cqw);
+  width: min(94cqw, 103cqh);
+  bottom: 1%;
+  image-rendering: pixelated;
 }
-.frame-forest .petals { width: 58%; height: 58%; fill: #739e48; position: absolute; top: 25%; }
-.frame-forest strong {
-  position: absolute;
-  top: 54%;
-  transform: translateY(-50%);
-  font: 750 13cqw/.82 Fraunces, Georgia, serif;
-  letter-spacing: -.022em;
-  font-variation-settings: "opsz" 110;
-}
-.frame-forest em { font-style: normal; font-size: .75em; }
-.instructions { grid-area: instructions; }
-.instructions strong {
-  margin-top: min(13cqw, 16cqh);
-  font-size: max(13px, min(7.2cqw, 8.8cqh));
-  line-height: 1.19;
-  font-weight: 730;
-  letter-spacing: -.046em;
-}
-.instructions .ink-action { margin-top: .95em; font-size: max(11px, min(4.9cqw, 5.45cqh)); }
-.phone-sample {
-  width: min(58cqw, 70cqh);
-  aspect-ratio: .52;
-  padding: 2cqw;
-  position: absolute;
-  top: 68%;
-  background: #171716;
-  border-radius: 8cqw;
-  box-shadow: 0 0 0 .5cqw #8b8c90, 0 0 0 .85cqw #45464c, 0 1.8cqw 4cqw #2a2b3f2e;
-}
-.phone-sample::after {
-  content: "";
-  position: absolute;
-  top: 3.1cqw;
-  left: 34%;
-  width: 32%;
-  height: 4cqw;
-  border-radius: 8cqw;
-  background: #131314;
-}
-.phone-sample > span { display: block; width: 100%; height: 100%; border-radius: 6cqw; overflow: hidden; }
-.phone-sample img { width: 202%; display: block; }
 
 @media (orientation: landscape) {
   .booth.home {
@@ -337,7 +319,7 @@
     --corner: clamp(16px, 2vw, 3.55dvh);
     flex-direction: row;
     width: min(100%, 182dvh, 2450px);
-    padding: 8.2dvh min(5vw, 9dvh) 0 min(4.2vw, 7.5dvh);
+    padding: 6.4dvh min(5vw, 9dvh) 4dvh min(4.2vw, 7.5dvh);
     gap: min(2.55vw, 4.5dvh);
     min-height: 300px;
   }
@@ -356,38 +338,31 @@
   .collection { grid-template-rows: minmax(0, 1.55fr) minmax(0, 1fr); }
   .collection-top {
     grid-template:
-      "cover bio chiikawa" 1fr
+      "cover haesol chiikawa" 1fr
       "cover discovery discovery" 1fr / 3.15fr 1fr 1fr;
   }
-  .frame-basic, .instructions { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-  .instructions strong { font-size: max(12px, min(7.1cqw, 8.4cqh)); }
-  .instructions .ink-action { font-size: max(10px, 5.55cqh); }
   .discovery-copy .ink-action { font-size: max(11px, 7.55cqmin); }
 }
 @media (orientation: landscape) and (max-aspect-ratio: 3/2) {
   .booth.home { padding-block: 4.5dvh; }
   .collection { grid-template-rows: minmax(0, 1fr) 27.25vw; }
   .discovery-copy .ink-action { font-size: max(11px, 3.6cqw); }
-  .frame-basic { border-bottom-left-radius: var(--corner); border-bottom-right-radius: var(--corner); }
-  .instructions { border-radius: var(--corner); }
-  .cover-collage img { width: min(63cqw, 88cqh); bottom: -6%; }
-  .cover-collage .sample-print { width: min(37cqw, 44cqh); right: 45%; bottom: -8%; }
-  .cover-collage .ink-mark { bottom: 66%; right: 49%; }
 }
-
 @media (orientation: portrait) and (max-width: 470px) {
   .home .collection { grid-template-rows: minmax(0, 1fr) min(32dvh, 74vw); }
-  .collection-bottom {
-    grid-template: "basic forest" 1.8fr "instructions instructions" 1fr / 1fr 1fr;
-  }
-  .frame-basic { border-radius: 50% 50% var(--corner) var(--corner) / 21cqw 21cqw var(--corner) var(--corner); }
-  .frame-forest { height: 100%; width: auto; }
-  .instructions { display: grid; grid-template-columns: auto auto; align-content: center; justify-content: start; padding-left: 6.5%; column-gap: 4%; text-align: left; }
-  .collection-bottom .instructions strong { margin: 0; font-size: clamp(13px, 4vw, 18px); }
-  .collection-bottom .instructions .ink-action { margin: 0; font-size: clamp(11px, 3vw, 14px); }
-  .collection-bottom .instructions .phone-sample { top: 24%; right: 8%; width: 26%; padding: .95cqw; border-radius: 4cqw; }
-  .phone-sample::after { top: 1.6cqw; height: 1.9cqw; }
-  .phone-sample > span { border-radius: 3cqw; }
+  .collection-bottom { grid-template: "basic forest" 1.8fr "world world" 1fr / 1fr 1fr; }
+  .chaworld { flex-direction: row; justify-content: space-evenly; }
+  .chaworld-title { margin: 0; }
+  .chaworld-title strong { font-size: clamp(17px, 5.4cqw, 24px); }
+  .chaworld-title span { font-size: clamp(10px, 2.9cqw, 14px); }
+  .chaworld > img { position: relative; bottom: 0; width: min(48cqw, 172cqh); }
+}
+@container (aspect-ratio > 2) {
+  .cover-caption { top: 7%; }
+  .cover-caption span { margin-top: .35em; }
+  .cover-collage .sample-print { left: 10%; width: 36cqh; }
+  .cover-collage .sample-print + .sample-print { left: calc(10% + 31cqh); }
+  .cover-collage > img { right: 4%; width: 108cqh; }
 }
 @container (aspect-ratio > 2.8) {
   .discovery-copy { left: 5%; }
@@ -397,41 +372,39 @@
   .mix span:nth-child(3) { width: 34%; right: 37%; }
 }
 @container (height < 155px) {
-  .instructions .ink-action { font-size: 11px; margin-top: .72em; padding: .58em 1.07em; }
-  .instructions strong { font-size: 13px; }
   .discovery-copy .ink-action { margin-top: .85em; padding-block: .63em; }
 }
-@container (height < 120px) {
-  .frame-basic strong { margin-top: 14cqh; }
-  .frame-basic > span:first-of-type { max-width: 90%; font-size: 9px; margin-top: .2em; }
-  .instructions strong { margin-top: 8cqh; }
-  .instructions .ink-action { margin-top: .63em; padding: .62em 1em; }
-  .instructions .phone-sample { top: 75%; }
+@container (height < 125px) {
+  .collection-bottom .showcase > strong { margin-top: 10cqh; }
+  .collection-bottom .showcase > strong + span { font-size: 9px; margin-top: .22em; }
+  .frame-haesol strong, .frame-chiikawa strong { margin-top: 6cqh; font-size: 14px; }
+  .showcase > strong + span { font-size: 10.5px; margin-top: .22em; }
+  .character-pair .sample-print { width: 33cqh; }
+  .character-pair > img { height: 67cqh; }
+  .frame-chiikawa .character-pair > img { height: 61cqh; }
 }
-@container (aspect-ratio < 1.14) {
-  .frame-basic strong { font-size: max(15px, 11cqw); }
-  .frame-basic .basic-prints .sample-print { top: 53%; }
-  .frame-basic .basic-prints .sample-print + .sample-print { top: 51%; }
+@container (aspect-ratio < 1.33) {
+  .cover-caption strong { font-size: 9cqw; }
+  .cover-caption span { font-size: 3.7cqw; }
+  .cover-collage > img { width: 63cqw; right: -.8%; }
+  .cover-collage .sample-print { width: 28cqw; bottom: 12%; }
+  .cover-collage .sample-print + .sample-print { bottom: 8%; }
 }
-@container (aspect-ratio < 1.12) and (width > 300px) {
-  .cover-caption strong { font-size: 7.8cqw; }
-  .cover-caption span { font-size: 3.6cqw; }
-  .cover-collage img { width: 78cqw; right: -7%; }
-  .cover-collage .sample-print { width: 42cqw; right: 46%; bottom: -6%; }
-  .cover-collage .ink-mark { right: 57%; bottom: min(68cqw, 55cqh); }
+@container (aspect-ratio < 1.05) {
+  .cover-collage > img { width: 70cqw; right: 0; }
+  .cover-collage .sample-print { bottom: 28%; width: 32cqw; }
+  .cover-collage .sample-print + .sample-print { left: 24%; bottom: 23%; }
 }
 @container (aspect-ratio < .9) {
-  .frame-bio strong, .frame-chiikawa strong { margin-top: 14cqh; }
-  .frame-bio img { height: 57cqh; max-width: 112cqw; object-fit: contain; object-position: center bottom; }
-  .frame-chiikawa img { height: 65cqh; }
+  .frame-haesol strong, .frame-chiikawa strong { margin-top: 13cqh; }
+  .character-pair .sample-print { width: 41cqw; left: 10%; bottom: 12%; }
+  .character-pair > img { height: 86cqw; bottom: -7%; }
+  .frame-chiikawa .character-pair > img { height: 78cqw; bottom: -7%; }
 }
 @media (orientation: portrait) and (min-aspect-ratio: 4/5) and (min-width: 680px) {
   .collection-top {
-    grid-template: "cover bio chiikawa" 1fr "cover discovery discovery" 1fr / 2.55fr 1fr 1fr;
+    grid-template: "cover haesol chiikawa" 1fr "cover discovery discovery" 1fr / 2.55fr 1fr 1fr;
   }
-  .cover-collage .sample-print { right: 45%; width: 35cqw; bottom: -7%; }
-  .cover-collage img { width: 67cqw; right: -1%; }
-  .cover-collage .ink-mark { bottom: 64%; right: 53%; }
 }
 @media (orientation: portrait) and (max-width: 470px) and (max-height: 710px) {
   .booth.home { padding: 9px 14px 12px; --gap: 8px; }
@@ -439,9 +412,6 @@
   .discovery-copy > span:first-child { display: none; }
   .discovery-copy strong { margin: 0; font-size: 14px; }
   .discovery-copy .ink-action { font-size: 11px; margin-top: .5em; }
-  .cover-caption span { font-size: 11px; }
-  .frame-bio > span, .frame-chiikawa > span { font-size: 10.5px; }
-  .cover-collage .ink-mark { display: none; }
 }
 @media (max-width: 370px) {
   .home .utilities { --tool: 40px; }

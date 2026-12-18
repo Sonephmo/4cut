@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { asset } from "./design/asset";
+import { localPrintSamples } from "./lib/localKiosk";
 import { FramePreview } from "./FramePreview";
-import { modeFor, HAESOL_ID } from "./shared/flow";
+import { BASIC_FRAME, BIO_FRAME } from "./lib/composeCanvas";
+import { modeFor, HAESOL_ID, FOREST_ID } from "./shared/flow";
 import { AC_FRAME } from "./shared/animalCrossingFrame";
-import { CHIIKAWA_FRAME } from "./shared/chiikawaFrame";
+import { CHIIKAWA_FRAME, CHIIKAWA_FRAME_ID } from "./shared/chiikawaFrame";
 import type { ChiikawaStyle } from "./shared/types";
 
 const symbols = {
@@ -35,9 +38,41 @@ export function Wordmark() {
   </div>;
 }
 
-export function SamplePrint({ frameId }: { frameId: string }) {
-  return <span className="sample-print">
-    <FramePreview frameId={frameId} sampleSheet={asset("studio-sample.png")}/>
+// Only menu samples use these images. They never enter the camera or print queue.
+const characterSamples = {
+  human: "chiikawa/sample-1.png",
+  animal: "chiikawa/sample-3.png",
+};
+
+type SamplePrintProps = { frameId: string; style?: ChiikawaStyle; alternate?: boolean };
+
+export function SamplePrint({ frameId, style = "human", alternate = false }: SamplePrintProps) {
+  const chiikawa = frameId === CHIIKAWA_FRAME_ID;
+  const ai = chiikawa || frameId === FOREST_ID;
+  const haesol = frameId === HAESOL_ID;
+  const sheet = chiikawa ? CHIIKAWA_FRAME : ai ? AC_FRAME : frameId.startsWith("bh_bio") ? BIO_FRAME : BASIC_FRAME;
+  const forestImage = alternate ? "main/image-134.png" : "main/image-136.png";
+  const color = haesol ? "color_83BEFE" : frameId === "basic_001" ? "basic_black" :
+    frameId === "bh_bio" ? "bh_bio_pink" : frameId;
+  const name = chiikawa ? "chiikawa-" + style : haesol ? "haesol" :
+    ai ? (alternate ? "forest-alt" : "forest") : color.replace(/^bh_/, "").replace("_", "-");
+  const local = localPrintSamples[name];
+  const [failed, setFailed] = useState<string>();
+  const aspectRatio = `${sheet.width} / ${sheet.height}`;
+  if (local && local !== failed) {
+    return <span className="sample-print" style={{ aspectRatio }}>
+      <img alt="인화 예시" src={local} onError={() => setFailed(local)}/>
+    </span>;
+  }
+
+  return <span className="sample-print" style={{ aspectRatio }}>
+    {ai ? <AiPreview chiikawa={chiikawa} sample
+      imageUrl={asset(chiikawa ? characterSamples[style] : forestImage)} /> :
+      <FramePreview frameId={color} sampleSheet={asset("studio-sample.png")} />}
+    {haesol && <svg className="sample-stickers" aria-hidden="true" viewBox={`0 0 ${sheet.width} ${sheet.height}`}>
+      <image href={asset("haesol/image 113.svg")} x="45" y="299" width="48" height="48" />
+      <image href={asset("haesol/mc_6.svg")} x="194" y="299" width="48" height="48" />
+    </svg>}
   </span>;
 }
 
@@ -51,10 +86,10 @@ const choices = {
     { id: "bh_bio_pink", label: "핑크" },
   ],
   chiikawa: [
-    { id: "human", label: "사람형", src: "chiikawa/sample-1.png" },
-    { id: "animal", label: "동물형", src: "chiikawa/sample-3.png" },
+    { id: "human", label: "사람형" },
+    { id: "animal", label: "동물형" },
   ],
-};
+} as const;
 
 export function FrameChoices({ frameId, style, onChange }: {
   frameId: string; style: ChiikawaStyle; onChange: (id: string) => void;
@@ -66,7 +101,9 @@ export function FrameChoices({ frameId, style, onChange }: {
       aria-pressed={option.id === (theme === "chiikawa" ? style : frameId)}
       onClick={() => onChange(option.id)}>
       <span aria-hidden="true" className="choice-photo">
-        {"src" in option ? <img src={asset(option.src)} alt=""/> : <SamplePrint frameId={option.id}/>}
+        {option.id === "human" || option.id === "animal"
+          ? <SamplePrint frameId={CHIIKAWA_FRAME_ID} style={option.id} />
+          : <SamplePrint frameId={option.id} />}
       </span>
       <span className="choice-label"><span className="choice-check"><Icon name="check"/></span>{option.label}</span>
     </button>)}
@@ -75,25 +112,22 @@ export function FrameChoices({ frameId, style, onChange }: {
 
 export function OrderPreview({ frameId, style }: { frameId: string; style: ChiikawaStyle }) {
   const { theme, title } = modeFor(frameId);
-  const illustration = theme === "forest" ? "main/image-136.png" :
-    theme === "chiikawa" ? choices.chiikawa.find(o => o.id === style)?.src :
-    theme === "haesol" ? "haesol-camera.png" : undefined;
   return <div className={"order-preview tile-" + theme}>
-    {illustration ? <img src={asset(illustration)} alt={title + " 예시"}/> : <SamplePrint frameId={frameId}/>}
+    <SamplePrint frameId={frameId} style={style}/>
     <strong>{title}</strong>
     {frameId === HAESOL_ID && <span>촬영 후 색과 스티커를 골라요</span>}
   </div>;
 }
 
-export function AiPreview({ imageUrl, chiikawa }: { imageUrl: string; chiikawa: boolean }) {
+export function AiPreview({ imageUrl, chiikawa, sample = false }: { imageUrl: string; chiikawa: boolean; sample?: boolean }) {
   const frame = chiikawa ? CHIIKAWA_FRAME : AC_FRAME;
   const art = chiikawa ? CHIIKAWA_FRAME.decorations : [{ ...AC_FRAME.logo, src: AC_FRAME.logoSrc }];
-  return <svg className="ai-result" viewBox={`0 0 ${frame.width} ${frame.height}`} role="img" aria-label="변환된 인쇄 사진">
+  return <svg className="ai-result" viewBox={`0 0 ${frame.width} ${frame.height}`} role="img" aria-label={sample ? "프레임 예시" : "변환된 인쇄 사진"}>
     <rect width="100%" height="100%" fill={frame.background}/>
     <image href={imageUrl} x={frame.photo.x} y={frame.photo.y} width={frame.photo.w} height={frame.photo.h} preserveAspectRatio="xMidYMid slice"/>
     {art.map(a => <image key={a.src} href={asset(a.src)} x={a.x} y={a.y} width={a.w} height={a.h}/>)}
     {!chiikawa && AC_FRAME.labels.map(a => <text key={a.text} x={a.x + a.w/2 + a.size*a.spacing/2} y={a.y+a.h/2}
-      fontFamily={AC_FRAME.font} fontSize={a.size} letterSpacing={a.spacing+"em"} fill={AC_FRAME.textColor}
+      fontFamily={AC_FRAME.font} fontWeight="400" fontSize={a.size} letterSpacing={a.spacing+"em"} fill={AC_FRAME.textColor}
       textAnchor="middle" dominantBaseline="central">{a.text}</text>)}
   </svg>;
 }

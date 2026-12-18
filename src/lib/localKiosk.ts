@@ -1,4 +1,6 @@
 export const isLocalKiosk = import.meta.env.MODE === "kiosk";
+// Loaded before React mounts, and always empty in the public web build.
+export let localPrintSamples: Readonly<Record<string, string>> = {};
 
 let kioskToken = "";
 let operatorToken = "";
@@ -48,8 +50,9 @@ export const printLocalImage = (uuid: string, copies: number, image: Blob) =>
   request(`/api/sessions/${uuid}/print?copies=${copies}`, { method: "POST", headers: { "Content-Type": "image/png" }, body: image });
 
 export async function initializeLocalKiosk() {
-  const bootstrap = await request<{ token: string }>("/api/bootstrap");
+  const bootstrap = await request<{ token: string; printSamples?: Record<string, string> }>("/api/bootstrap");
   kioskToken = bootstrap.token;
+  localPrintSamples = bootstrap.printSamples ?? {};
   window.kioskApi = {
     createSession: (payload) => post("/api/sessions", payload),
     getSession: (uuid) => request(`/api/sessions/${uuid}`),

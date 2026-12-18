@@ -34,7 +34,7 @@ async function booth(t, overrides = {}) {
     close() {},
   };
   const kiosk = await createKioskServer({
-    dataDir: directory, camera, pin: TEST_OPERATOR_PIN, ai: { tasks: new Map() },
+    dataDir: directory, sampleDir: path.join(directory, 'print-samples'), camera, pin: TEST_OPERATOR_PIN, ai: { tasks: new Map() },
     printImage: async job => { prints.push({ uuid: job.uuid, printer: job.printerDeviceName }); await pause(20); },
     listPrinters: async () => [{ name: 'Canon SELPHY CP1500', isDefault: false }],
     ...overrides,
@@ -140,6 +140,44 @@ test('the device comparison page is only available on the preview server', async
   const page = await preview.api('/layouts');
   assert.equal(page.status, 200);
   assert.equal(await page.text(), await fs.readFile(previewPage, 'utf8'));
+});
+
+test('optional print samples expose only approved local images, with no caching or cross-origin embedding', async t => {
+  const b = await booth(t);
+  const samples = async () => (await (await b.api('/api/bootstrap')).json()).printSamples;
+  const dir = path.join(b.directory, 'print-samples');
+  assert.deepEqual(await samples(), {});
+  await fs.mkdir(dir);
+  await fs.writeFile(path.join(dir, 'haesol.png'), png);
+  await fs.writeFile(path.join(dir, 'forest-alt.jpeg'), jpeg);
+  await fs.writeFile(path.join(dir, 'private.png'), png);
+  await fs.writeFile(path.join(dir, 'bio-pink.png'), 'not an image');
+  await fs.writeFile(path.join(dir, 'forest.svg'), '<svg/>');
+  const map = await samples();
+  assert.deepEqual(map, { haesol: '/api/print-samples/haesol', 'forest-alt': '/api/print-samples/forest-alt' });
+  const photo = await fetch(b.base + map.haesol);
+  assert.equal(photo.headers.get('content-type'), 'image/png');
+  assert.equal(photo.headers.get('cache-control'), 'no-store');
+  assert.equal(photo.headers.get('cross-origin-resource-policy'), 'same-origin');
+  assert.deepEqual(Buffer.from(await photo.arrayBuffer()), png);
+  assert.equal((await b.api(map['forest-alt'])).headers.get('content-type'), 'image/jpeg');
+  for (const name of ['private', 'private.png', 'haesol.png', 'bio-pink', 'bio-black', 'forest', '..%2Fhaesol', '%68aesol', 'haesol/extra']) {
+    assert.equal((await b.api('/api/print-samples/' + name)).status, 404, name);
+  }
+  // Model a file replaced by a link after bootstrap, then a linked sample directory.
+  // Creating symlinks on a Windows kiosk may require administrator privileges.
+  const lstat = fs.lstat;
+  let link = path.join(dir, 'haesol.png');
+  t.mock.method(fs, 'lstat', async (file, ...args) => {
+    const stat = await lstat(file, ...args);
+    if (file === link) stat.mode = fs.constants.S_IFLNK;
+    return stat;
+  });
+  assert.equal((await b.api(map.haesol)).status, 404);
+  assert.deepEqual(await samples(), { 'forest-alt': map['forest-alt'] });
+  link = dir;
+  assert.deepEqual(await samples(), {});
+  assert.equal((await b.api(map['forest-alt'])).status, 404);
 });
 
 test('only bundled design assets are cached between menu visits', async t => {

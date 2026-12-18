@@ -2,63 +2,56 @@ import { useState } from "react";
 import { SamplePrint } from "./Booth";
 import { HomeDialog } from "./HomeDialog";
 import { asset } from "./design/asset";
-import { MODES } from "./shared/flow";
+import { FOREST_ID, HAESOL_ID, MODES } from "./shared/flow";
+import { CHIIKAWA_FRAME_ID } from "./shared/chiikawaFrame";
 import "./home.css";
 
 type Theme = typeof MODES[number]["theme"];
 
-// The hero and two character cards sit above the arch and the circular frame.
 function FrameArt({ theme }: { theme: Theme }) {
   switch (theme) {
-    case "haesol":
+    case "bio":
       return <>
-        <span className="cover-type" aria-hidden="true">HAESOL<br/>4CUT</span>
+        <span className="cover-type" aria-hidden="true">CHA<br/>&amp; BIO</span>
         <span className="cover-caption">
-          <strong>HAESOL<br/>FOUR CUT</strong>
-          <span>해솔이 스티커로 꾸미는 네 컷</span>
+          <strong>CHA &amp; BIO</strong>
+          <span>차병헌 <b>♥</b> 비오와 함께하는 네 컷</span>
         </span>
         <span className="cover-collage" aria-hidden="true">
-          <SamplePrint frameId="color_FFFFFF"/>
-          <img src={asset("haesol-camera.png")} alt=""/>
-          <svg className="ink-mark" viewBox="0 0 80 62" fill="none" stroke="currentColor"
-            strokeWidth="5" strokeLinecap="round">
-            <path d="M12 3l13 29M46 8l-3 21M70 28 58 38"/>
-          </svg>
+          <SamplePrint frameId="bh_bio_black"/>
+          <SamplePrint frameId="bh_bio_pink"/>
+          <img src={asset("bio-plush.png")} alt=""/>
         </span>
       </>;
-    case "bio":
+    case "haesol":
     case "chiikawa": {
-      const duo = theme === "bio";
+      const haesol = theme === "haesol";
       return <>
-        <strong>{duo ? "CHA & BIO" : "CHAIKAWA"}</strong>
-        <span>{duo ? "차병헌 ♥ 비오" : "차의카와 · AI 프레임"}</span>
-        <img alt="" src={asset(duo ? "bio-camera.png" : "chiikawa/card-character-left.png")}/>
+        <strong>{haesol ? "HAESOL" : "CHAIKAWA"}</strong>
+        <span>{haesol ? "해솔이 스티커로 꾸미기" : "차의카와 · AI 프레임"}</span>
+        <span className="character-pair" aria-hidden="true">
+          <SamplePrint frameId={haesol ? HAESOL_ID : CHIIKAWA_FRAME_ID}/>
+          <img alt="" src={asset(haesol ? "haesol-plush.png" : "chiikawa/card-character-left.png")}/>
+        </span>
       </>;
     }
     case "basic":
+    case "forest": {
+      const forest = theme === "forest";
       return <>
-        <strong>BASIC</strong>
-        <span>기본 프레임 · 블랙 &amp; 화이트</span>
-        <span className="basic-prints" aria-hidden="true">
-          <SamplePrint frameId="basic_black"/>
-          <SamplePrint frameId="basic_white"/>
+        <strong>{forest ? "CHA FOREST" : "BASIC"}</strong>
+        <span>{forest ? "차대의숲 · AI 프레임" : "기본 프레임 · 블랙 & 화이트"}</span>
+        <span className="print-pair" aria-hidden="true">
+          <SamplePrint frameId={forest ? FOREST_ID : "basic_black"} alternate={forest}/>
+          <SamplePrint frameId={forest ? FOREST_ID : "basic_white"}/>
         </span>
       </>;
-    case "forest":
-      return <>
-        <span>차대의숲 · AI 프레임</span>
-        <svg className="petals" viewBox="0 0 160 160" aria-hidden="true">
-          {Array.from({ length: 10 }, (_, n) =>
-            <circle key={n} r="27" cx="80" cy="28" transform={`rotate(${n * 36} 80 80)`}/>)}
-          <circle cx="80" cy="80" r="45"/>
-        </svg>
-        <strong>Into<br/><em>the</em><br/>Forest</strong>
-      </>;
+    }
   }
 }
 
 export function Home({ onSelect }: { onSelect: (id: string) => void }) {
-  const [dialog, setDialog] = useState<"recommend" | "guide" | null>(null);
+  const [recommending, setRecommending] = useState(false);
   const frame = (theme: Theme) => {
     const mode = MODES.find(item => item.theme === theme)!;
     return <button className={"showcase frame-" + theme} onClick={() => onSelect(mode.id)}
@@ -68,10 +61,10 @@ export function Home({ onSelect }: { onSelect: (id: string) => void }) {
   };
   return <section className="collection" aria-label="프레임 선택">
     <div className="collection-top">
-      {frame("haesol")}
       {frame("bio")}
+      {frame("haesol")}
       {frame("chiikawa")}
-      <button className="showcase discovery" aria-haspopup="dialog" onClick={() => setDialog("recommend")}>
+      <button className="showcase discovery" aria-haspopup="dialog" onClick={() => setRecommending(true)}>
         <span className="discovery-copy">
           <span>해솔네컷 추천</span>
           <strong>뭘 고를지 고민될 땐</strong>
@@ -79,7 +72,7 @@ export function Home({ onSelect }: { onSelect: (id: string) => void }) {
         </span>
         <span className="mix" aria-hidden="true">
           <span><img src={asset("haesol/image 113.svg")} alt=""/></span>
-          <span><img src={asset("main/image-136.png")} alt=""/></span>
+          <span><img src={asset("main/image-137.png")} alt=""/></span>
           <span><img src={asset("chiikawa/sample-3.png")} alt=""/></span>
         </span>
       </button>
@@ -87,14 +80,14 @@ export function Home({ onSelect }: { onSelect: (id: string) => void }) {
     <div className="collection-bottom">
       {frame("basic")}
       {frame("forest")}
-      <button className="showcase instructions" aria-haspopup="dialog" onClick={() => setDialog("guide")}>
-        <strong>해솔네컷이<br/>처음이라면?</strong>
-        <span className="ink-action">이용 방법</span>
-        <span aria-hidden="true" className="phone-sample">
-          <span><img src={asset("studio-sample.png")} alt=""/></span>
-        </span>
-      </button>
+      <div className="showcase chaworld">
+        <div className="chaworld-title">
+          <strong>차의월드</strong>
+          <span>COMING SOON</span>
+        </div>
+        <img alt="" src={asset("chaworld-room.svg")}/>
+      </div>
     </div>
-    {dialog && <HomeDialog kind={dialog} onClose={() => setDialog(null)} onSelect={onSelect}/>}
+    {recommending && <HomeDialog onClose={() => setRecommending(false)} onSelect={onSelect}/>}
   </section>;
 }

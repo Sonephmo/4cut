@@ -12,6 +12,7 @@ dist-kiosk/
 local-kiosk/vendor/
 local-kiosk/runtime/
 local-kiosk/data/
+local-kiosk/print-samples/
 local-kiosk/test-output/
 local-kiosk/config.json
 local-kiosk/fal-runtime.bundle.mjs

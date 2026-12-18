@@ -15,6 +15,30 @@ const uuidPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{1
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.otf': 'font/otf', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.webp': 'image/webp', '.json': 'application/json' };
 
+const sampleStems = ['bio-pink', 'bio-black', 'basic-white', 'basic-black', 'haesol', 'forest', 'forest-alt', 'chiikawa-human', 'chiikawa-animal'];
+const samplePrefix = '/api/print-samples/';
+
+// Only probe the named examples. Never list an operator's files or expose their paths.
+async function printSample(directory, stem, withBytes = false) {
+  if (!sampleStems.includes(stem) || !(await fs.lstat(directory).catch(() => null))?.isDirectory()) return;
+  for (const ext of ['.png', '.jpg', '.jpeg', '.webp']) {
+    const filename = path.join(directory, stem + ext);
+    let handle;
+    try {
+      const entry = await fs.lstat(filename);
+      if (!entry.isFile() || entry.nlink !== 1) continue;
+      handle = await fs.open(filename, 'r');
+      const opened = await handle.stat();
+      if (entry.dev !== opened.dev || entry.ino !== opened.ino) continue;
+      const header = Buffer.alloc(24);
+      const { bytesRead } = await handle.read(header, 0, header.length, 0);
+      if (imageType(header.subarray(0, bytesRead)).mime !== mime[ext]) continue;
+      return { type: mime[ext], bytes: withBytes ? await handle.readFile() : undefined };
+    } catch { /* Optional examples may be missing, inaccessible or invalid. */ }
+    finally { await handle?.close(); }
+  }
+}
+
 // The PIN stays outside the static web root. A new installation gets its own PIN.
 export async function loadOperatorPin(directory, configured) {
   let pin = configured?.trim();
@@ -52,6 +76,7 @@ async function powershell(args) {
 export async function createKioskServer(options = {}) {
   const dataDir = path.resolve(options.dataDir || path.join(here, 'data'));
   const webDir = path.resolve(options.webDir || path.join(here, '..', 'dist-kiosk'));
+  const sampleDir = path.resolve(options.sampleDir || path.join(here, 'print-samples'));
   const camera = options.camera || new SonyCamera(path.join(here, 'runtime', 'sony-bridge.exe'));
   const skipPrint = options.skipPrint ?? process.env.KIOSK_SKIP_PRINT === 'true';
   const pin = options.pin || await loadOperatorPin(here, process.env.KIOSK_OPERATOR_PIN);
@@ -114,7 +139,20 @@ export async function createKioskServer(options = {}) {
       const route = url.pathname;
       const method = request.method;
       if (method === 'OPTIONS') return json(response, 403, { error: 'CROSS_ORIGIN_NOT_ALLOWED' });
-      if (method === 'GET' && route === '/api/bootstrap') return json(response, 200, { token, mode: 'local', version: '1.0.0' });
+      if (method === 'GET' && route === '/api/bootstrap') {
+        const printSamples = {};
+        await Promise.all(sampleStems.map(async stem => {
+          if (await printSample(sampleDir, stem)) printSamples[stem] = samplePrefix + stem;
+        }));
+        return json(response, 200, { token, mode: 'local', version: '1.0.0', printSamples });
+      }
+      if (method === 'GET' && route.startsWith(samplePrefix)) {
+        response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+        const sample = request.url === route && await printSample(sampleDir, route.slice(samplePrefix.length), true);
+        if (!sample) return json(response, 404, { error: 'NOT_FOUND' });
+        response.writeHead(200, { 'Content-Type': sample.type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        return response.end(sample.bytes);
+      }
       if (method !== 'GET' && request.headers['x-kiosk-token'] !== token) return json(response, 403, { error: 'INVALID_TOKEN' });
       if (shuttingDown) return json(response, 503, { error: 'APP_SHUTTING_DOWN' });
       if (method === 'GET' && route === '/api/health') return json(response, 200, {
