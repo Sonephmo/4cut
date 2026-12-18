@@ -1061,6 +1061,7 @@ export function App() {
           <div className="brand"><Wordmark/></div>
           {step === "MAIN" ? <h1>프레임을 골라주세요</h1> : <span className="mode-label">{mode.title}</span>}
           <div className="utilities">
+            {testMode && step === "MAIN" && <span className="test-flag">테스트 · 인쇄 꺼짐</span>}
             {step !== "MAIN" && <button onClick={goHome} aria-label="홈으로"><Icon name="home"/></button>}
             {step === "MAIN" && <button aria-label={muted ? "소리 켜기" : "소리 끄기"} onClick={() => setMuted(v => !v)}><Icon name={muted ? "mute" : "sound"}/></button>}
             {(step === "MAIN" || isLocalKiosk || failed) &&
@@ -1157,7 +1158,7 @@ export function App() {
           {step === "AC_RESULT" && actions(() => setStep("AC_SELECT"), startAcPrintJob, "인쇄하기", false, "사진 선택")}
         </>}
       </main>
-      {testMode && <div className="test-notice">테스트 모드 · 실제 인쇄하지 않습니다</div>}
+      {testMode && step !== "MAIN" && <div className="test-notice">테스트 모드 · 실제 인쇄하지 않습니다</div>}
       {operatorOpen && (
         <section className="overlay" role="dialog" aria-modal="true" aria-label="운영자 패널" onKeyDown={event => { if (event.key === "Escape") closeOperatorPanel(); }}>
           <div className="overlayCard">

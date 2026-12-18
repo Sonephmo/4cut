@@ -206,7 +206,11 @@ h1, h2, strong { font-weight: 830; letter-spacing: -.055em; line-height: 1.22; }
   text-align: center;
   min-height: 0;
 }
-.order-preview { padding: var(--space); gap: .5em; background: var(--stock); color: var(--type); }
+.order-preview { padding: var(--space); gap: .5em; background: #edeef1; color: #232325; }
+.order-preview.tile-haesol { background: #e6ecff; }
+.order-preview.tile-bio { background: #ffeaee; }
+.order-preview.tile-forest { background: #e4efd7; }
+.order-preview.tile-chiikawa { background: #fff1f4; }
 .order-preview.tile-haesol img { clip-path: inset(0 0 0 0 round 0 0 .6em .6em); }
 .order-preview img { min-height: 0; max-width: 75%; max-height: 72%; object-fit: contain; filter: drop-shadow(0 .4em .6em #08194925); }
 

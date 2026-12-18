@@ -131,6 +131,17 @@ test('operator PIN is generated once per installation and may be overridden with
   await assert.rejects(loadOperatorPin(directory), /operator-pin.txt/);
 });
 
+test('the device comparison page is only available on the preview server', async t => {
+  const kiosk = await booth(t);
+  assert.equal((await kiosk.api('/layouts')).status, 404);
+
+  const previewPage = path.join(here, 'layouts.html');
+  const preview = await booth(t, { previewPage });
+  const page = await preview.api('/layouts');
+  assert.equal(page.status, 200);
+  assert.equal(await page.text(), await fs.readFile(previewPage, 'utf8'));
+});
+
 test('only bundled design assets are cached between menu visits', async t => {
   const webDir = path.join(root, crypto.randomUUID(), 'dist-kiosk');
   await fs.mkdir(path.join(webDir, 'design-assets'), { recursive: true });

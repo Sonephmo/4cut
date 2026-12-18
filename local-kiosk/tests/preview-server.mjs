@@ -15,6 +15,7 @@ const camera={
 };
 const dataDir=path.join(here,'..','test-output','browser');
 const booth=await createKioskServer({
+  previewPage: path.join(here, 'layouts.html'),
   dataDir, camera, skipPrint:true, ai: new LocalAi(dataDir, { adapter: null }),
   printImage:async()=>{},listPrinters:async()=>[{name:'QA TEST PRINTER',isDefault:false}],
 });

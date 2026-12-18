@@ -274,6 +274,7 @@ export async function createKioskServer(options = {}) {
       }
       if (route.startsWith('/api/')) return json(response, 404, { error: 'NOT_FOUND' });
       if (method !== 'GET') return json(response, 405, { error: 'METHOD_NOT_ALLOWED' });
+      if (options.previewPage && route === '/layouts') return await sendFile(response, options.previewPage);
       const relative = decodeURIComponent(route === '/' ? '/index.html' : route);
       const file = safePath(webDir, '.' + relative);
       // Only bundled design files may be cached. All session and camera routes use no-store.

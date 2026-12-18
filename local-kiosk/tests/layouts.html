@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>해솔네컷 1.0 · 화면 비교</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #ff9abb; min-height: 100dvh; display: grid; place-items: center; }
+    main { width: min(90vw, 139dvh); aspect-ratio: 1.51; position: relative; }
+    .case {
+      position: absolute; background: #151517; border: 1px solid #49464a;
+      padding: .7%; overflow: hidden;
+      box-shadow: 0 0 0 2px #91888d, 14px 26px 42px #69384645, 3px 6px 9px #5a283137;
+    }
+    .tablet { width: 86%; top: 0; right: 0; border-radius: 4.3% / 7%; }
+    .phone { width: 21.5%; bottom: 0; left: 0; border-radius: 15% / 7%; }
+    .screen { overflow: hidden; position: relative; width: 100%; }
+    iframe { display: block; border: none; position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+    .tablet .screen { border-radius: 3.8% / 6.6%; aspect-ratio: 1080/618; }
+    .phone .screen { border-radius: 13% / 6.4%; aspect-ratio: 390/844; }
+    @media (max-aspect-ratio: 1/1) {
+      main { width: min(90vw, 62dvh); aspect-ratio: 1/1.44; }
+      .tablet { width: 100%; }
+      .phone { width: 39%; left: 30.5%; padding: 1.1%; }
+      .case { box-shadow: 0 0 0 1px #91888d, 6px 12px 28px #69384640; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="tablet case"><div class="screen">
+      <iframe src="/" width="1080" height="618" title="가로 태블릿"></iframe>
+    </div></div>
+    <div class="phone case"><div class="screen">
+      <iframe src="/" width="390" height="844" title="세로 휴대폰"></iframe>
+    </div></div>
+  </main>
+  <script>
+    const observer = new ResizeObserver(entries => {
+      for (const {target, contentRect} of entries) {
+        const frame = target.querySelector('iframe');
+        frame.style.transform = 'scale(' + (contentRect.width / Number(frame.width)) + ')';
+      }
+    });
+    document.querySelectorAll('.screen').forEach(screen => observer.observe(screen));
+  </script>
+</body>
+</html>
