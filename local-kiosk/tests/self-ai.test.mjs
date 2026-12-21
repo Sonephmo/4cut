@@ -69,6 +69,17 @@ test('single image edit submits once and downloads without credentials', async (
   assert.deepEqual(calls.downloads, ['https://v3.fal.media/result.png']);
 });
 
+test('an individual cutout requests transparent PNG editing', async () => {
+  const { calls, run } = provider();
+  const data = Buffer.alloc(4 * 6 * 4, 255);
+  data[3] = 0;
+  await run({ ...input, image: write(4, 6, data) });
+  const request = calls.submissions[0].input;
+  assert.equal(request.background, 'transparent');
+  assert.equal(request.output_format, 'png');
+  assert.equal(request.image_urls.length, 1);
+});
+
 test('frame edit hides slot pixels before upload and restores every transparent opening after resizing', async () => {
   const { calls, run } = provider();
   const result = PNG.sync.read(await run(frameInput));

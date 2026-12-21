@@ -123,6 +123,8 @@ async function edit({ kind, image, mask, prompt, key }, { request, signal, pollM
   }
   const input = {
     image_urls,
+    // Keep the background clear when editing a cutout for the frame.
+    ...(!stencil && source.data.some((v, i) => i % 4 === 3 && v === 0) ? { background: 'transparent' } : {}),
     prompt: stencil ? [
       'Edit the first image as a full-bleed, flat photo booth print. The second image is a mask.',
       'Only edit white mask areas. Keep all four black photo slots unchanged. Do not render the mask.',

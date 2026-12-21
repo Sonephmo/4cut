@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, Eye, FileImage, Grid2X2, ImagePlus, Layers3, LoaderCircle, Paintbrush, Plus, Redo2, Search, ScanFace, Sparkles, Sticker, Trash2, Type, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Camera, Check, Copy, Eye, FileImage, Grid2X2, ImagePlus, Layers3, LoaderCircle, Paintbrush, Plus, Redo2, Search, ScanFace, Sparkles, Sticker, Trash2, Type, Undo2, X } from "lucide-react";
 import { Wordmark } from "../Booth";
-import { colors, draw, exportPNG, fonts, hit, imageBlob, initialDesign, overPhoto, layer, load,
+import { colors, draw, exportPNG, fonts, hit, imageBlob, initialDesign, keepAboveBackground, layer, load,
   normalized, releaseArt, stickers, type Box, type Design, type Layer } from "./art";
 import { editAI, getStudioConfig, saveFrame, type SearchMode } from "./api";
-import { removeBackground } from "./cutout";
+import { editPhoto, type PhotoEffect } from "./cutout";
+import { AIRequest, PhotoEffects, PhotoPreview, PhotoStrip } from "./PhotoTools";
+import { CameraCapture } from "./CameraCapture";
 import "./editor.css";
 import { Selection } from "./Selection";
 import { NaverSearch } from "./NaverSearch";
 
 const tabs = [["디자인",Grid2X2],["이미지",ImagePlus],["글자",Type],["스티커",Sticker],["AI",Sparkles],["레이어",Layers3]] as const;
 const draftKey = "haesol.self.draft.1";
+const limit = 32;
+const fullMessage = "한 프레임에 최대 32개까지 넣을 수 있어요.";
 const readDraft = ():Design => {
   try { return JSON.parse(sessionStorage.getItem(draftKey) || "null") || initialDesign; }
   catch { return initialDesign; }
@@ -75,14 +79,12 @@ export function Editor({onBack}:{onBack:()=>void}) {
   const [naver,setNaver]=useState<SearchMode>();
   const [searching,setSearching]=useState(false);
   const [ai,setAI]=useState(false);
-  const [aiMode,setAIMode]=useState<"image"|"frame">("frame");
-  const [prompt,setPrompt]=useState("");
-  const [consent,setConsent]=useState(false);
-  const [candidate,setCandidate]=useState<Design|null>(null);
+  const [aiMode,setAIMode]=useState<"image"|"frame">("image");
+  const [candidate,setCandidate]=useState<{design:Design;index?:number}|null>(null);
   const [busy,setBusy]=useState("");
   const [error,setError]=useState("");
   const [draftError,setDraftError]=useState(false);
-  const [modal,setModal]=useState<"preview"|"publish"|"saved"|"reset"|null>(null);
+  const [modal,setModal]=useState<"preview"|"publish"|"saved"|"reset"|"camera"|null>(null);
   const [title,setTitle]=useState("");
   const input=useRef<HTMLInputElement>(null);
   const controls=useRef<HTMLDivElement>(null);
@@ -90,12 +92,13 @@ export function Editor({onBack}:{onBack:()=>void}) {
   const coalesce=useRef({name:"",time:0});
   const {layers}=design;
   const chosen=layers[selected];
+  const photos=<PhotoStrip layers={layers} selected={selected} pick={select}/>;
   const hasSearchImage=layers.some(l=>l.source==="naver");
   useEffect(()=>{getStudioConfig().then(config=>{setAI(config.ai);setNaver(config.naver);}).catch(()=>setAI(false));},[]);
   useEffect(()=>{
     if(modal==="saved") return;
     const save = ()=>{
-      // Keep search results and selected source files out of persistent drafts.
+      // Only the resized, re-encoded photos are included in this tab's draft.
       const draft = hasSearchImage ? {...design,layers:layers.filter(l=>!l.source)} : design;
       try { sessionStorage.setItem(draftKey,JSON.stringify(draft));setDraftError(false); }
       catch { try {sessionStorage.removeItem(draftKey);}catch{} setDraftError(true); }
@@ -127,7 +130,8 @@ export function Editor({onBack}:{onBack:()=>void}) {
     update({...design,layers:layers.filter((_,i)=>i!==selected)});select(-1);
   }
   function openImageAI() {
-    setTab(4);setAIMode("image");setConsent(false);
+    if(chosen?.kind!=="image") select(layers.findIndex(l=>l.kind==="image"));
+    setTab(4);setAIMode("image");
   }
   function adjust(values:Partial<Layer>, group?:string) {
     if(!group) { patch(values); return; }
@@ -150,10 +154,31 @@ export function Editor({onBack}:{onBack:()=>void}) {
     const item=layers[index];
     if(item) setTab(item.kind==="image"?1:item.kind==="text"?2:3);
   }
-  function insert(l:Layer) {
-    if(layers.length>=32) {setError("한 프레임에 최대 32개까지 넣을 수 있어요.");return;}
-    update({...design,layers:[...layers,l]});select(layers.length);
+  function insert(...items:Layer[]) {
+    if(layers.length+items.length>limit) {setError(fullMessage);return;}
+    const l=items[items.length-1];
+    update({...design,layers:[...layers,...items]});select(layers.length+items.length-1);
     setTab(l.kind==="image"?1:l.kind==="text"?2:3);
+  }
+  async function addPhotos(files:(File|string)[],source?:Layer["source"]) {
+    const added:Layer[]=[];
+    const existing=layers.filter(l=>l.kind==="image").length;
+    let failure="";
+    for(const file of files) {
+      if(layers.length+added.length>=limit) { failure=fullMessage;break; }
+      try {
+        const value=typeof file==="string"?file:await normalized(file);
+        const image=await load(value);
+        const size=Math.max(5,Math.min(92,Math.round(112*image.naturalWidth/image.naturalHeight)));
+        const position=(existing+added.length)%9;
+        const x=[143.5,238,49][position%3], y=364-120*Math.floor(position/3);
+        added.push({...layer("image",value,size,x,y),source});
+      } catch(err) {
+        failure=err instanceof Error?err.message:"이미지를 열 수 없어요.";
+      }
+    }
+    if(added.length)insert(...added);
+    if(failure)setError((files.length>1 ? (files.length-added.length)+"개를 추가하지 못했어요. ":"")+failure);
   }
   function reorder(step:number) {
     const next=[...layers];
@@ -203,17 +228,25 @@ export function Editor({onBack}:{onBack:()=>void}) {
     catch(err) {setError(err instanceof Error && /[가-힣]/.test(err.message)?err.message:"작업을 마치지 못했어요. 다시 시도해 주세요.");}
     finally {setBusy("");}
   }
-  async function generate() {
+  function suggestPhoto(value:string) {
+    const next=layers.map((l,i)=>i===selected?{...l,value}:l);
+    setCandidate({design:{...design,layers:next},index:selected});
+  }
+  function previewEffect(mode:PhotoEffect) {
+    void work("이 기기에서 사진을 편집하고 있어요",async()=>{
+      suggestPhoto(await editPhoto(await load(chosen.value),mode));
+    });
+  }
+  async function generate(prompt:string) {
     const one=aiMode==="image";
-    if(one && (chosen?.kind!=="image" || chosen.source))return;
-    const foreground=layers.filter((l,i)=>l.source || overPhoto(l,boxes[i]));
+    if(!ai || (one && (chosen?.kind!=="image" || chosen.source==="naver")))return;
+    const foreground=layers.filter((l,i)=>keepAboveBackground(l,boxes[i]));
     const source=one ? await imageBlob(chosen.value) :
       await exportPNG({...design,layers:layers.filter(l=>!foreground.includes(l))},true);
-    const result=await editAI(aiMode,prompt.trim(),source);
+    const result=await editAI(aiMode,prompt,source);
     const value=await normalized(result,one?1024:1728);
-    setCandidate(one ? {...design,layers:layers.map((l,i)=>i===selected?{...l,value}:l)} :
-      {...design,artwork:value,layers:foreground});
-    setConsent(false);
+    if(one)suggestPhoto(value);
+    else setCandidate({design:{...design,artwork:value,layers:foreground}});
   }
   async function publish() {
     const saved=await saveFrame(title.trim(),await exportPNG(design));
@@ -228,28 +261,31 @@ export function Editor({onBack}:{onBack:()=>void}) {
       <Swatches value={design.background}
         onChange={background=>update({...design,background,artwork:undefined},"color")}/>
       {design.artwork && <p>색을 바꾸면 AI 배경이 교체돼요.</p>}
-      <button className="se-design-ai" onClick={()=>{setTab(4);setAIMode("frame");setConsent(false);}}>
+      <button className="se-design-ai" onClick={()=>{setTab(4);setAIMode("frame");}}>
         <Sparkles/>AI로 프레임 디자인</button>
     </>;
     if(tab===1) return <>
       <h2>이미지 추가</h2>
       <div className="se-sources">
-        <button className="se-upload" onClick={()=>input.current?.click()}><ImagePlus/>이미지 업로드
-          <small>JPG · PNG · WebP</small></button>
-        {naver && <button className="se-upload se-search" onClick={()=>{
-          if(layers.length>=32 && naver==="import"){setError("한 프레임에 최대 32개까지 넣을 수 있어요.");return;}
+        <button className="se-upload" onClick={()=>layers.length>=limit?setError(fullMessage):input.current?.click()}>
+          <ImagePlus/>이미지 업로드</button>
+        <button className="se-upload se-capture" onClick={()=>layers.length>=limit?setError(fullMessage):setModal("camera")}>
+          <Camera/>이미지 촬영</button>
+        {naver && <button className="se-upload se-search" aria-label="네이버 이미지 검색" onClick={()=>{
+          if(layers.length>=limit && naver==="import"){setError(fullMessage);return;}
           setSearching(true);
-        }}><Search/>네이버 이미지 검색<small>{naver==="import" ? "프레임에 추가" : "원본 보기"}</small></button>}
+        }}><Search/>네이버 검색</button>}
       </div>
+      {photos}
       {chosen?.kind==="image" ? <>
+        <button className="se-design-ai se-edit-photo" onClick={openImageAI}><Sparkles/>AI로 이미지 편집</button>
         <h2>배경 제거</h2>
         <div className="se-actions">{(["person","plain"] as const).map(mode=>
           <button key={mode} onClick={()=>work("이 기기에서 배경을 지우고 있어요",async()=>{
-            const value=await removeBackground(await load(chosen.value),mode);patch({value});
+            const value=await editPhoto(await load(chosen.value),mode);patch({value});
           })}>{mode==="person"?<><ScanFace/>인물</>:<><Paintbrush/>단색 배경</>}</button>)}
         </div>
-        {!chosen.source && <button className="se-link" onClick={openImageAI}><Sparkles/>AI로 이미지 편집</button>}
-      </>: <p>프레임에서 이미지를 선택하면 이 기기에서 배경을 지울 수 있어요.</p>}
+      </>: <p>JPG, PNG, WebP를 여러 장 올릴 수 있어요. 사진을 고르면 배경을 지우거나 AI로 편집할 수 있어요.</p>}
     </>;
     if(tab===2) return <>
       <div className="se-heading"><h2>글자 꾸미기</h2>
@@ -266,21 +302,31 @@ export function Editor({onBack}:{onBack:()=>void}) {
       <h2>해솔이 스티커</h2><div className="se-stickers">{stickers.map((src,i)=>
         <button key={src} onClick={()=>insert(layer("sticker",src,70))}><img src={src} alt={"해솔이 "+(i+1)} loading="lazy"/></button>)}</div>
     </>;
-    if(tab===4) return <>
-      <h2>AI 스튜디오</h2>
-      <div className="se-actions"><button aria-pressed={aiMode==="frame"} onClick={()=>{setAIMode("frame");setConsent(false);}}>프레임 디자인</button>
-        <button aria-pressed={aiMode==="image"} onClick={()=>{setAIMode("image");setConsent(false);}}>이미지 편집</button></div>
-      {aiMode==="image" && chosen?.source ? <p>네이버에서 가져온 이미지는 외부 AI에 보내지 않아요. 직접 업로드한 이미지를 선택해 주세요.</p> :
-      aiMode==="image" && chosen?.kind!=="image" ?
-        <button className="se-link" onClick={()=>setTab(1)}><FileImage/>편집할 이미지 선택하기</button>:
-        <><p>{aiMode==="frame"?"배경색과 현재 디자인, 사진 위치를 보내 빈 곳을 꾸며요. 사진 칸에 걸친 요소는 따로 남기고 나머지는 배경에 합쳐요.":"선택한 이미지만 편집해요. 완성된 시안을 보고 적용할 수 있어요."}</p>
-          {aiMode==="frame" && hasSearchImage && <p>네이버 이미지는 AI에 보내지 않고 시안 위에 그대로 남겨요.</p>}
-          <textarea className="se-field" maxLength={400} aria-label="AI 요청" placeholder={aiMode==="frame"?"예) 분홍색 리본과 별로 꾸민 앨범 표지처럼":"예) 수채화 느낌으로 바꿔 줘"} value={prompt} onChange={e=>setPrompt(e.target.value)}/>
-          {ai && <label className="se-consent"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>
-            요청 문장과 {aiMode==="image"?"선택한 이미지":"프레임 이미지 및 사진 위치"}를 외부 서비스 fal.ai와 Google에 보내는 데 동의해요.</label>}
-          <button className="se-primary" disabled={!ai || !consent || !prompt.trim()} onClick={()=>work("AI가 시안을 만들고 있어요",generate)}><Sparkles/>시안 만들기</button></>}
-      {!ai && <p className="se-info">운영자가 AI 키와 하루 사용 횟수를 설정하면 열려요. 배경 제거는 지금도 쓸 수 있어요.</p>}
-    </>;
+    if(tab===4) {
+      const image=aiMode==="image";
+      return <>
+        <h2>AI 스튜디오</h2>
+        <div className="se-actions se-modes">
+          <button aria-pressed={!image} onClick={()=>setAIMode("frame")}>프레임 디자인</button>
+          <button aria-pressed={image} onClick={openImageAI}>이미지 편집</button>
+        </div>
+        {image && photos}
+        {image && chosen?.kind!=="image" ?
+          <button className="se-link" onClick={()=>setTab(1)}><FileImage/>편집할 이미지 추가하기</button>:
+          <>
+            {image ? <PhotoEffects preview={previewEffect}/> : <>
+              <p>배경색과 글자, 스티커, 사진 칸 위치로 빈 곳을 꾸며요. 직접 추가한 이미지와 사진 칸에 걸친 장식은 AI에 보내지 않고 따로 남겨요.</p>
+            </>}
+            {image && chosen.source==="naver" ?
+              <p className="se-info">네이버에서 가져온 이미지는 이 기기에서만 편집해요.</p> :
+              ai ? <>
+                {image && <h2>문장으로 편집</h2>}
+                <AIRequest key={image?"image"+selected:"frame"} image={image}
+                  generate={prompt=>void work("AI가 시안을 만들고 있어요",()=>generate(prompt))}/>
+              </> : <p className="se-info">{image?"문장으로 편집하는 기능은":"AI 프레임 디자인은"} 운영자가 AI 키와 하루 사용 횟수를 설정하면 열려요.</p>}
+          </>}
+      </>;
+    }
     return <>
       <h2>레이어</h2>
       {!layers.length && <p>이미지나 글자, 스티커를 먼저 넣어 보세요.</p>}
@@ -306,13 +352,18 @@ export function Editor({onBack}:{onBack:()=>void}) {
     <section className="se-stage">
       <div className="se-paper"><Paper design={design} onBoxes={setBoxes} onTouch={touch}/>
         {chosen && boxes[selected] && <Selection item={chosen} box={boxes[selected]} change={adjust} remove={remove}
-          ai={chosen.kind==="image" && !chosen.source ? openImageAI : undefined}/>}
+          ai={chosen.kind==="image" ? openImageAI : undefined}/>}
       </div>
       <p>{draftError ? "저장 공간이 부족해요. 이 창을 닫으면 작업이 사라져요." : hasSearchImage ? "검색한 사진은 새로고침하면 사라져요" : "사진 칸 위로도 장식을 옮길 수 있어요"}</p>
     </section>
     <aside>
       <nav>{tabs.map(([name,Icon],i)=><button key={i} aria-pressed={tab===i}
-        onClick={()=>{setTab(i);if(i===0)select(-1);setConsent(false);}}><Icon/>{name}</button>)}</nav>
+        onClick={()=>{
+          if(i===4 && (!ai || chosen?.kind==="image" || layers.some(l=>l.kind==="image")))return openImageAI();
+          if(i===4)setAIMode("frame");
+          if(i===0)select(-1);
+          setTab(i);
+        }}><Icon/>{name}</button>)}</nav>
       <div className="se-panel" key={tab} ref={controls}>
         {panel()}
         {chosen && tab!==4 && <div className="se-transform">
@@ -331,22 +382,31 @@ export function Editor({onBack}:{onBack:()=>void}) {
         </div>}
       </div>
     </aside>
-    <input hidden ref={input} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{
-      const file=e.target.files?.[0];e.target.value="";
-      if(file) void work("이미지를 불러오고 있어요",async()=>insert(layer("image",await normalized(file),92)));
+    <input hidden ref={input} type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={e=>{
+      const files=Array.from(e.target.files || []);e.target.value="";
+      if(files.length)void work("이미지를 불러오고 있어요",()=>addPhotos(files));
     }}/>
+    {modal==="camera" && <CameraCapture close={()=>setModal(null)}
+      add={value=>{setModal(null);void work("사진을 추가하고 있어요",()=>addPhotos([value]));}}/>}
     {searching && naver && <NaverSearch mode={naver} close={()=>setSearching(false)}
-      add={value=>{insert({...layer("image",value,92),source:"naver"});setSearching(false);}}/>}
+      add={value=>{setSearching(false);void work("사진을 추가하고 있어요",()=>addPhotos([value],"naver"));}}/>}
     {!modal && !candidate && alert}
     {modal==="reset" && <Modal title="빈 프레임으로 시작할까요?" close={close}>
       <p>지금까지 꾸민 내용은 실행 취소로 복원할 수 있어요.</p>
       <button className="se-primary" onClick={()=>{update(initialDesign);select(-1);close?.();}}>새로 만들기</button>
     </Modal>}
     {(modal==="preview" || candidate) && <Modal title={candidate?"AI 시안":"인화 미리보기"} close={close}>
-      <div className="se-proof"><Paper design={candidate || design} mode="sample"/></div>
-      <p>예시 사진은 저장되지 않아요.</p>
+      {candidate?.index!==undefined ?
+        <PhotoPreview before={layers[candidate.index].value} after={candidate.design.layers[candidate.index].value}/> :
+        <>
+          <div className="se-proof"><Paper design={candidate?.design || design} mode="sample"/></div>
+          <p>예시 사진은 저장되지 않아요.</p>
+        </>}
       {candidate ? <div className="se-actions"><button onClick={close}>취소</button>
-        <button className="se-primary" onClick={()=>{ update(candidate);setCandidate(null);select(-1);setTab(0); }}>적용하기</button></div>
+        <button className="se-primary" onClick={()=>{
+          update(candidate.design);setCandidate(null);
+          select(candidate.index ?? -1);setTab(candidate.index===undefined?0:1);
+        }}>적용하기</button></div>
         :<button className="se-primary" onClick={()=>setModal("publish")}>저장하기</button>}
     </Modal>}
     {modal==="publish" && <Modal title="게시판에 올리기" close={close}>

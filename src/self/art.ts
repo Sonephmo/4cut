@@ -19,8 +19,9 @@ export type Design = { background:string; layers:Layer[]; artwork?:string };
 export const layer = (kind:Layer["kind"], value:string, size=24, x=143.5, y=364,
   angle=0, color="#ffffff", font=0):Layer => ({kind,value,size,x,y,angle,color,font});
 
-// Decorations crossing a photo window must stay editable above an AI background.
-export function overPhoto(l:Layer, box?:Box) {
+// Keep each photo editable, even if it sits entirely outside the four windows.
+export function keepAboveBackground(l:Layer, box?:Box) {
+  if(l.kind==="image") return true;
   if(!box) return true;
   const c=Math.abs(Math.cos(l.angle*Math.PI/180)), s=Math.abs(Math.sin(l.angle*Math.PI/180));
   const w=(box.w*c+box.h*s)/2, h=(box.h*c+box.w*s)/2;

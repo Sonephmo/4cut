@@ -1,4 +1,5 @@
 import type { SelfieSegmentation } from "@mediapipe/selfie_segmentation";
+import { posterize } from "./poster";
 
 class CutoutError extends Error {}
 
@@ -167,15 +168,43 @@ async function clearPlainBackground(ctx: CanvasRenderingContext2D) {
   ctx.putImageData(pixels, 0, 0);
 }
 
-/** Returns a transparent PNG at the source resolution. No photo is uploaded. */
-export async function removeBackground(image: HTMLImageElement, mode: "person" | "plain"): Promise<string> {
+export type PhotoEffect = "plain" | "person" | "mono" | "blur" | "sticker" | "poster";
+
+function stylePerson(ctx:CanvasRenderingContext2D, image:HTMLImageElement, mode:PhotoEffect) {
+  const { width, height } = ctx.canvas;
+  const radius = Math.max(1, Math.round(Math.min(width, height) * .018));
+  if (mode === "sticker") {
+    const outline = surface(width, height);
+    for (let i = 0; i < 32; i++) {
+      const angle = Math.PI * i / 16;
+      outline.drawImage(ctx.canvas, Math.cos(angle)*radius, Math.sin(angle)*radius);
+    }
+    outline.globalCompositeOperation = "source-in";
+    outline.fillStyle = "#fff";
+    outline.fillRect(0, 0, width, height);
+    ctx.drawImage(outline.canvas, 0, 0);
+  } else if (mode === "mono" || mode === "blur") {
+    if (!("filter" in ctx)) throw new CutoutError("이 효과는 최신 Chrome에서 사용할 수 있어요.");
+    // Extend the blurred background under the edges to avoid translucent borders.
+    const pad = mode === "blur" ? radius*3 : 0;
+    ctx.filter = mode === "blur" ? "blur("+radius+"px)" : "grayscale(1)";
+    ctx.drawImage(image, -pad, -pad, width+pad*2, height+pad*2);
+  }
+}
+
+/** Render at source resolution without sending the image off the device. */
+export async function editPhoto(image: HTMLImageElement, mode: PhotoEffect): Promise<string> {
   try {
     if (!image.complete) await withTimeout(image.decode(), 12000);
     const { naturalWidth: width, naturalHeight: height } = image;
     if (!width || !height) throw new CutoutError("사진을 불러올 수 없어요. 다른 사진을 골라 주세요.");
     const ctx = surface(width, height);
     ctx.drawImage(image, 0, 0);
-    if (mode === "plain") {
+    if (mode === "poster") {
+      const pixels = ctx.getImageData(0, 0, width, height);
+      posterize(pixels.data);
+      ctx.putImageData(pixels, 0, 0);
+    } else if (mode === "plain") {
       await clearPlainBackground(ctx);
     } else {
       // A MediaPipe instance has a single results listener.
@@ -184,6 +213,8 @@ export async function removeBackground(image: HTMLImageElement, mode: "person" |
       const mask = await task;
       ctx.globalCompositeOperation = "destination-in";
       ctx.drawImage(mask, 0, 0, width, height);
+      ctx.globalCompositeOperation = "destination-over";
+      stylePerson(ctx, image, mode);
     }
     const png = ctx.canvas.toDataURL("image/png");
     if (!png.startsWith("data:image/png;base64,")) throw new CutoutError("사진이 너무 커요. 더 작은 사진을 골라 주세요.");
