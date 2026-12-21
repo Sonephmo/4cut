@@ -62,6 +62,7 @@ const failures = {
   SELF_AI_INVALID_INPUT: [400, '이미지나 요청 문장을 다시 확인해 주세요.'],
   SELF_AI_RESULT_TOO_LARGE: [413, 'AI 결과가 너무 커요. 이미지를 단순하게 바꿔 보세요.'],
   SELF_AI_NOT_CONFIGURED: [503, '운영자가 AI를 열면 사용할 수 있어요.'],
+  SELF_AI_CREDIT: [503, 'AI 이용 잔액이 부족해요. 운영자에게 알려 주세요. 기기에서 사진 효과는 계속 쓸 수 있어요.'],
   SELF_AI_TIMEOUT: [504, 'AI 응답 시간이 길어졌어요. 요청이 처리 중일 수 있어요.'],
   SELF_AI_FAILED: [502, 'AI가 이미지를 만들지 못했어요. 요청 내용을 확인해 주세요.'],
   SELF_AI_RESULT_INVALID: [502, 'AI 결과를 사용할 수 없어요. 이미지를 바꿔 보세요.'],
@@ -86,7 +87,9 @@ export function naverConfig(env) {
 
 export function createSelfApi({ store, password, hash = false, studioUrl = null, cloud = false, key, dailyLimit = 0,
   reserve, generate = runSelfAI, naver = {}, getPhoto = fetchPublicPhoto }) {
-  const ai = Boolean(key && Number.isSafeInteger(dailyLimit) && dailyLimit > 0);
+  const unlimited = dailyLimit === 'unlimited';
+  const limit = Number(dailyLimit);
+  const ai = Boolean(key?.trim() && (unlimited || (Number.isSafeInteger(limit) && limit > 0)));
   const search = !studioUrl && createNaverSearch(naver);
   const allowImport = naver.allowImport === true;
   const buckets = new Map();
@@ -180,9 +183,11 @@ export function createSelfApi({ store, password, hash = false, studioUrl = null,
           return send(400, '요청 문장과 외부 전송 동의를 확인해 주세요.');
         const image = await read(request);
         if (!take('ai'+ip, 10, 60000)) return send(429, '1분 뒤 다시 시도해 주세요.');
-        const day = new Date().toISOString().slice(0,10);
-        if (reserve) await reserve(day, dailyLimit);
-        else if (!take('daily'+day, dailyLimit, 86400000)) throw new Error('SELF_AI_LIMIT');
+        if (!unlimited) {
+          const day = new Date().toISOString().slice(0,10);
+          if (reserve) await reserve(day, limit);
+          else if (!take('daily'+day, limit, 86400000)) throw new Error('SELF_AI_LIMIT');
+        }
         const result = await generate({ kind, prompt, image, key, mask:kind === 'frame' ? photoMask() : undefined });
         return send(200, result);
       }

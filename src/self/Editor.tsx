@@ -323,7 +323,7 @@ export function Editor({onBack}:{onBack:()=>void}) {
                 {image && <h2>문장으로 편집</h2>}
                 <AIRequest key={image?"image"+selected:"frame"} image={image}
                   generate={prompt=>void work("AI가 시안을 만들고 있어요",()=>generate(prompt))}/>
-              </> : <p className="se-info">{image?"문장으로 편집하는 기능은":"AI 프레임 디자인은"} 운영자가 AI 키와 하루 사용 횟수를 설정하면 열려요.</p>}
+              </> : <p className="se-info">{image?"문장으로 편집하는 기능은":"AI 프레임 디자인은"} 운영자가 외부 AI를 켜면 열려요.</p>}
           </>}
       </>;
     }

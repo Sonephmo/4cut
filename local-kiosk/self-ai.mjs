@@ -12,6 +12,17 @@ const BAD_RESULT = 'SELF_AI_RESULT_INVALID';
 const TIMEOUT = 'SELF_AI_TIMEOUT';
 class SelfAIError extends Error {}
 
+// Storage and polling use the SDK. Queue submissions receive a raw Response.
+// Translate known account errors without exposing upstream messages or identifiers.
+function providerFailure(status, body) {
+  if (status === 401) return 'SELF_AI_NOT_CONFIGURED';
+  if (status === 402 || (status === 403 &&
+    /exhausted balance|insufficient (?:balance|credits|funds)|out of credits/i.test(JSON.stringify(body)))) {
+    return 'SELF_AI_CREDIT';
+  }
+  return 'SELF_AI_FAILED';
+}
+
 function decode(bytes, code) {
   const invalid = new SelfAIError(code);
   if (!Buffer.isBuffer(bytes) || bytes.length < 45 ||
@@ -130,7 +141,8 @@ async function edit({ kind, image, mask, prompt, key }, { request, signal, pollM
       'Only edit white mask areas. Keep all four black photo slots unchanged. Do not render the mask.',
       prompt.trim(),
     ].join('\n') : prompt.trim(),
-    num_images: 1, aspect_ratio: stencil ? '2:3' : 'auto', output_format: 'png', safety_tolerance: '2',
+    num_images: 1, limit_generations: true, resolution: '1K',
+    aspect_ratio: stencil ? '2:3' : 'auto', output_format: 'png', safety_tolerance: '2',
   };
 
   // The SDK retries queue submissions. A paid POST must be attempted only once.
@@ -138,7 +150,10 @@ async function edit({ kind, image, mask, prompt, key }, { request, signal, pollM
     method: 'POST', body: JSON.stringify(input),
     headers: { Authorization: 'Key ' + key.trim(), 'Content-Type': 'application/json' },
   });
-  if (!submitted.ok) throw new SelfAIError('SELF_AI_FAILED');
+  if (!submitted.ok) {
+    const detail = submitted.status === 403 ? await submitted.text() : '';
+    throw new SelfAIError(providerFailure(submitted.status, detail));
+  }
   const { request_id: requestId } = await submitted.json();
   if (typeof requestId !== 'string' || !/^[\w-]{1,128}$/.test(requestId)) throw new SelfAIError(BAD_RESULT);
   const options = { requestId, abortSignal: signal };
@@ -176,7 +191,7 @@ export async function runSelfAI(payload, { fetch: transport = fetch, pollMs = 12
     // Never propagate provider payloads, signed URLs, user prompts or credentials.
     if (signal.aborted) throw new SelfAIError(TIMEOUT);
     if (error instanceof SelfAIError) throw error;
-    throw new SelfAIError('SELF_AI_FAILED');
+    throw new SelfAIError(providerFailure(error?.status, error?.body));
   } finally {
     clearTimeout(timer);
     controller.abort();

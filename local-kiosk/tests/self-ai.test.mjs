@@ -64,9 +64,23 @@ test('single image edit submits once and downloads without credentials', async (
   assert.deepEqual(calls.submissions, [{
     url: 'https://queue.fal.run/google/nano-banana-3/edit',
     input: { image_urls: ['https://fal.media/image.png'], prompt: input.prompt,
-      num_images: 1, aspect_ratio: 'auto', output_format: 'png', safety_tolerance: '2' },
+      num_images: 1, limit_generations: true, resolution: '1K',
+      aspect_ratio: 'auto', output_format: 'png', safety_tolerance: '2' },
   }]);
   assert.deepEqual(calls.downloads, ['https://v3.fal.media/result.png']);
+});
+
+test('storage and queue credit failures are distinguished from prompt errors without disclosing details', async () => {
+  const locked = () => Response.json({ detail: 'User is locked due to exhausted balance. Private account info.' }, { status:403 });
+  const storage = provider({ initiate:locked });
+  await assert.rejects(storage.run(), {message:'SELF_AI_CREDIT'});
+  assert.equal(storage.calls.uploads.length, 0);
+  assert.equal(storage.calls.submissions.length, 0);
+  const queue = provider({ submit:locked });
+  await assert.rejects(queue.run(), {message:'SELF_AI_CREDIT'});
+  assert.equal(queue.calls.submissions.length, 1);
+  const other = provider({ submit:() => Response.json({ detail:'unrelated permission error' }, {status:403}) });
+  await assert.rejects(other.run(), {message:'SELF_AI_FAILED'});
 });
 
 test('an individual cutout requests transparent PNG editing', async () => {

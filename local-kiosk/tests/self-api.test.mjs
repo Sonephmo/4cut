@@ -132,7 +132,7 @@ test('invalid requests are rejected before storage, and a linked kiosk cannot cr
 test('AI checks consent and prompt before reserving cloud quota and generating a four-window mask', async t => {
   const reservations = [];
   const { post, calls } = await serve(t, {
-    cloud: true, key, dailyLimit: 1,
+    cloud: true, key, dailyLimit: '1',
     reserve: async (day, limit) => {
       reservations.push({ day, limit });
       if (reservations.length > limit) throw new Error('SELF_AI_LIMIT');
@@ -160,6 +160,27 @@ test('AI checks consent and prompt before reserving cloud quota and generating a
   }
   assert.equal((await post('ai&kind=image', png, consent)).status, 429);
   assert.equal(calls.length, 1);
+});
+
+test('unlimited skips only daily reservations and still requires consent and rate limits', async t => {
+  const { request, post, calls } = await serve(t, {
+    cloud:true, key, dailyLimit:'unlimited', reserve:async()=>assert.fail('Unexpected daily reservation'),
+  });
+  assert.equal((await (await request('config')).json()).ai, true);
+  assert.equal((await post('ai&kind=image', png)).status, 400);
+  for (let i=0; i<10; i++) await checkPng(await post('ai&kind=image', png, consent));
+  assert.equal((await post('ai&kind=image', png, consent)).status, 429);
+  assert.equal(calls.length, 10);
+});
+
+test('missing key or malformed limit never enables unlimited use', async t => {
+  for (const options of [{dailyLimit:'unlimited'}, {key,dailyLimit:'Unlimited'}, {key,dailyLimit:'0'},
+    {key,dailyLimit:'-1'}, {key,dailyLimit:'Infinity'}, {key:' ',dailyLimit:'unlimited'}]) {
+    const { request, post, calls } = await serve(t,options);
+    assert.equal((await (await request('config')).json()).ai, false);
+    assert.equal((await post('ai&kind=image',png,consent)).status,503);
+    assert.equal(calls.length,0);
+  }
 });
 
 test('local AI is opt-in, honors its daily limit and hides provider details on failure', async t => {

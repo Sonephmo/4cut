@@ -19,6 +19,6 @@ async function reserve(day, limit) {
 
 export default createSelfApi({
   cloud:true, store:new BlobFrameStore(), hash:true, password:process.env.SELF_ADMIN_SHA256?.trim(),
-  key:process.env.SELF_FAL_KEY, dailyLimit:Number(process.env.SELF_AI_LIMIT), reserve,
+  key:process.env.SELF_FAL_KEY, dailyLimit:process.env.SELF_AI_LIMIT, reserve,
   naver:naverConfig(process.env),
 });

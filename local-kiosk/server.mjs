@@ -106,7 +106,7 @@ export async function createKioskServer(options = {}) {
   const selfApi = createSelfApi({ store: frames, password: pin, studioUrl,
     naver: options.previewPage ? undefined : naverConfig(process.env),
     key: options.previewPage ? '' : process.env.SELF_FAL_KEY,
-    dailyLimit: Number(process.env.SELF_AI_LIMIT) });
+    dailyLimit: process.env.SELF_AI_LIMIT });
 
   function json(response, status, body) {
     response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
