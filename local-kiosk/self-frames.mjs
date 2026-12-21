@@ -52,13 +52,22 @@ export function decodeFrame(bytes, thumbnail = false) {
     if (interlaced) inflateSync(Buffer.concat(parts), { maxOutputLength: 16 * 1024 * 1024 });
     const { data } = PNG.sync.read(bytes);
     const scale = thumbnail ? 1 : 4;
-    // BASIC_FRAME in src/lib/composeCanvas.ts. Every pixel inside each slot must be clear.
+    // Stickers may cross a photo window. Reject an entirely obscured window
+    // using the same averaged alpha as the board thumbnail.
     for (const left of [10, 148]) {
       for (const [top, bottom] of [[9, 149], [158, 297]]) {
-        for (let y = top * scale; y < bottom * scale; y++) {
-          const start = (y * width + left * scale) * 4 + 3;
-          for (let i = start; i < start + 129 * scale * 4; i += 4) if (data[i] !== 0) return null;
+        let visible = false;
+        for (let y = top * scale; y < bottom * scale && !visible; y+=scale) {
+          for (let x = left * scale; x < (left+129) * scale; x+=scale) {
+            let alpha = 0;
+            for (let row = y; row < y+scale; row++) {
+              const start = (row * width + x) * 4 + 3;
+              for (let i = start; i < start + scale * 4; i += 4) alpha += data[i];
+            }
+            if (Math.round(alpha / (scale * scale)) < 128) { visible = true; break; }
+          }
         }
+        if (!visible) return null;
       }
     }
     return data;

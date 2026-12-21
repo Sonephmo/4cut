@@ -25,7 +25,7 @@
   gap:clamp(10px,2.6vh,26px);background:radial-gradient(#c6cfde 1px,transparent 1.2px) center/19px 19px;
   padding:clamp(16px,4vmin,64px) 12px clamp(12px,2.4vmin,28px);
 }
-.se-paper {min-height:0;width:100%;flex:auto;display:flex;align-items:center;justify-content:center;container-type:size}
+.se-paper {position:relative;min-height:0;width:100%;flex:auto;display:flex;align-items:center;justify-content:center;container-type:size}
 .se-paper canvas {height:min(100cqh,150cqw);width:auto;max-height:100%;max-width:100%;aspect-ratio:287/432;touch-action:none;
   box-shadow:0 3px 9px #0d204226,0 17px 48px #1639791c;cursor:grab;user-select:none}
 .se-paper canvas:active {cursor:grabbing}
@@ -45,26 +45,21 @@
 .se-heading div {display:flex}
 .se-heading div button {color:#404961;font-size:17px}
 .se-heading div button:last-child {color:#eb4458}
-.se-themes,.se-stickers,.se-patterns,.se-fonts,.se-actions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
-.se-themes button {display:flex;flex-direction:column;font-size:14px;gap:12px;min-width:0;color:#47516b}
-.se-themes canvas {width:100%;border-radius:5px;box-shadow:0 3px 6px #1b284022}
-.se-themes button[aria-pressed=true] {color:#1749f7;font-weight:800}
-.se-themes button[aria-pressed=true] canvas {outline:2px solid currentColor;outline-offset:3px}
-.se-palette {display:grid;grid-template-columns:repeat(10,1fr);gap:clamp(4px,.67vw,12px);padding:4px}
+.se-stickers,.se-fonts,.se-actions {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.se-palette {display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(4px,.67vw,12px);padding:4px}
 .se-palette button,.se-custom {width:100%;min-height:0;border-radius:50%;aspect-ratio:1;border:1px solid #16234018;position:relative;color:white;overflow:hidden}
 .se-palette button[aria-pressed=true] {outline:2px solid #153ffb;outline-offset:3px}
 .se-palette button svg {filter:drop-shadow(0 1px 1.5px #1a233855)}
 .se-custom {background:conic-gradient(#ef4b64,#ffd34f,#50eab0,#638af6,#b24ee5,#ef4b64)}
 .se-custom input {opacity:0;cursor:pointer;position:absolute;inset:0;width:100%;height:100%}
-.se-patterns button {display:flex;flex-direction:column;gap:8px;font-size:14px;padding:6px}
-.se-patterns i {height:36px;width:100%;border-radius:6px;background:#e0e8ff}
-.se-patterns i[data-pattern="1"] {background:linear-gradient(90deg,#9caef8 1px,transparent 1px),linear-gradient(#9caef8 1px,transparent 1px),#ebf0ff;background-size:9px 9px}
-.se-patterns i[data-pattern="2"] {background:radial-gradient(#92a7fb 1.5px,transparent 2px) center/10px 10px,#ebf0ff}
-.se-patterns i[data-pattern="3"] {background:repeating-conic-gradient(#c6d3ff 0 25%,#f0f4ff 25% 50%) center/18px 18px}
 .se-actions,.se-fonts {grid-template-columns:repeat(2,minmax(0,1fr));margin:15px 0}
 .se-actions button,.se-fonts button,.se-stickers button,.se-layers button {min-height:49px;background:#f4f6fb}
-.se-panel :is(.se-patterns,.se-actions,.se-fonts,.se-layers) button[aria-pressed=true] {background:#eef3ff;color:#163ff2;box-shadow:0 0 0 1.5px inset #2853ff}
-.se-upload {padding:26px 0;display:flex;flex-direction:column;width:100%;color:#1d4ffa;background:#f2f6ff;border:2px dashed #b9caff}
+.se-panel :is(.se-actions,.se-fonts,.se-layers) button[aria-pressed=true] {background:#eef3ff;color:#163ff2;box-shadow:0 0 0 1.5px inset #2853ff}
+.se .se-design-ai {margin-top:24px;min-height:54px;width:100%;font-size:16px;color:#2347d2;background:#eff3ff}
+.se-sources {display:flex;gap:10px}
+.se-sources button {flex:1;min-width:0;font-size:clamp(14px,2vw,16px)}
+.se-sources .se-search {border:1px solid #bce8d8;background:#f1fbf7;color:#067249}
+.se-upload {padding:18px 0;display:flex;flex-direction:column;width:100%;color:#1d4ffa;background:#f2f6ff;border:2px dashed #b9caff}
 .se-upload svg {width:32px;height:32px;margin-bottom:5px}
 .se-upload small {color:#6d7b99;font-size:12px}
 .se .se-link {font-size:15px;color:#244af4;width:100%;margin-top:8px}
@@ -103,11 +98,12 @@
   .se nav button {min-height:62px;gap:5px;font-size:13px}
   .se nav button svg {width:21px;height:21px}
   .se-panel {width:100%;max-width:760px;margin-inline:auto;padding:14px 5% 34px}
-  .se-palette {gap:clamp(6px,2vw,18px);max-width:560px}
-  .se-themes {gap:16px}
-  .se-themes canvas {max-width:104px}
+  .se-palette {gap:clamp(8px,2vw,18px);max-width:560px}
   .se aside {border-left:0;border-top:1px solid #d9dfeb}
   .se-heading,.se-panel>h2 {margin-bottom:10px}
+}
+@media (orientation:portrait) and (min-width:610px) {
+  .se-palette {grid-template-columns:repeat(10,1fr);max-width:none;gap:12px}
 }
 @media (max-width:620px) {
   .se-top {gap:5px;padding:8px 10px}
@@ -118,13 +114,10 @@
   .se nav {padding:0}
   .se nav button {min-height:56px;font-size:12px}
   .se h2 {font-size:18px}
-  .se-themes {gap:10px}
-  .se-themes button {font-size:12px}
   .se-modal {padding:20px}
 }
 @media (max-height:650px) and (min-width:761px) {
   .se-top {padding-block:6px}
   .se nav button {min-height:57px}
   .se-panel {padding:12px 24px 35px}
-  .se-themes canvas {max-width:78px}
 }

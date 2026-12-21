@@ -1,0 +1,31 @@
+.se-selection {
+  position:absolute;inset:0;pointer-events:none;overflow:hidden;color:#1d4dfa;user-select:none;
+  -webkit-user-select:none;-webkit-touch-callout:none;
+}
+.se-outline {
+  position:absolute;outline:1.5px solid currentColor;
+  box-shadow:0 0 0 2.5px #fff9,inset 0 0 0 1px #fff9;
+}
+.se-handle {
+  position:absolute;display:grid;place-items:center;width:44px;height:44px;margin:-22px;
+  pointer-events:auto;touch-action:none;clip-path:circle(50%);
+}
+.se-handle:not(.se-turn)::before,.se-turn svg {
+  content:"";display:block;box-sizing:border-box;width:15px;height:15px;
+  background:white;border:2px solid currentColor;border-radius:50%;box-shadow:0 2px 5px #122f7436;
+}
+.se-turn {cursor:grab}
+.se-turn:active {cursor:grabbing}
+.se-turn svg {width:32px;height:32px;border-width:1.5px;padding:5px;pointer-events:none}
+.se-handle:is(:active,:focus-visible):not(.se-turn)::before,.se-turn:is(:active,:focus-visible) svg {
+  background:var(--blue);border-color:white;color:white;box-shadow:0 0 0 3px #1d4dfa55;
+}
+.se-float {
+  position:absolute;pointer-events:auto;display:flex;padding:4px;border-radius:18px;background:white;
+  box-shadow:0 3px 8px #12275c1a,0 10px 24px #12275c1a,0 0 0 1px #17265e0d;
+}
+.se-float button {width:44px;color:#263451}
+.se-float button[aria-pressed=true] {background:#edf2ff;color:var(--blue)}
+.se-float button svg {width:21px;height:21px}
+.se-float button:nth-child(3) {color:var(--blue)}
+.se-float button:last-child {color:#d92c4d}

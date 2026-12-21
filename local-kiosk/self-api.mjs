@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { PNG } from './fal-runtime.bundle.mjs';
 import { runSelfAI } from './self-ai.mjs';
+import { createNaverSearch, verifyNaverTicket } from './self-naver.mjs';
+import { fetchPublicPhoto } from './self-photo.mjs';
 
 export function studioAddress(value) {
   if (!value) return null;
@@ -54,7 +56,7 @@ function allowed(password, body, hash) {
 
 const failures = {
   SIZE: [413, '이미지가 너무 커요. 더 작은 이미지로 시도해 주세요.'],
-  SELF_FRAME_INVALID: [400, '사진 네 칸이 비어 있는 프레임만 저장할 수 있어요.'],
+  SELF_FRAME_INVALID: [400, '프레임 규격을 확인하고 사진 칸이 완전히 가려지지 않도록 장식을 옮겨 주세요.'],
   SELF_FRAME_NAME_INVALID: [400, '프레임 이름을 1~30자로 입력해 주세요.'],
   SELF_FRAME_FULL: [507, '게시판이 가득 찼어요. 운영자에게 알려 주세요.'],
   SELF_AI_INVALID_INPUT: [400, '이미지나 요청 문장을 다시 확인해 주세요.'],
@@ -64,11 +66,29 @@ const failures = {
   SELF_AI_FAILED: [502, 'AI가 이미지를 만들지 못했어요. 요청 내용을 확인해 주세요.'],
   SELF_AI_RESULT_INVALID: [502, 'AI 결과를 사용할 수 없어요. 이미지를 바꿔 보세요.'],
   SELF_AI_LIMIT: [429, '오늘 사용 가능한 AI 횟수를 모두 썼어요.'],
+  NAVER_INVALID: [400, '검색어를 1~80자로 입력해 주세요.'],
+  NAVER_BLOCKED: [400, '학생용 검색에서 사용할 수 없는 검색어예요. 다른 단어를 입력해 주세요.'],
+  NAVER_FAILED: [502, '네이버 검색에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'],
+  NAVER_LIMIT: [429, '검색 한도에 도달했어요. 잠시 후 다시 시도해 주세요.'],
+  NAVER_TIMEOUT: [504, '검색 시간이 길어졌어요. 다시 검색해 주세요.'],
+  NAVER_CONFIG: [503, '운영자가 네이버 검색 설정을 확인해야 해요.'],
+  PHOTO_UNAVAILABLE: [502, '이 사이트에서는 원본을 불러올 수 없어요. 다른 사진을 골라 주세요.'],
+  PHOTO_SIZE: [413, '원본이 너무 커요. 더 작은 사진을 골라 주세요.'],
+  PHOTO_FORMAT: [415, 'JPG, PNG, WebP 이미지만 불러올 수 있어요.'],
 };
 
+export function naverConfig(env) {
+  return {
+    clientId: env.SELF_NAVER_CLIENT_ID?.trim(), clientSecret: env.SELF_NAVER_CLIENT_SECRET?.trim(),
+    allowImport: env.SELF_NAVER_IMPORT === '1',
+  };
+}
+
 export function createSelfApi({ store, password, hash = false, studioUrl = null, cloud = false, key, dailyLimit = 0,
-  reserve, generate = runSelfAI }) {
+  reserve, generate = runSelfAI, naver = {}, getPhoto = fetchPublicPhoto }) {
   const ai = Boolean(key && Number.isSafeInteger(dailyLimit) && dailyLimit > 0);
+  const search = !studioUrl && createNaverSearch(naver);
+  const allowImport = naver.allowImport === true;
   const buckets = new Map();
   function take(id, limit, interval) {
     const now = Date.now();
@@ -96,7 +116,8 @@ export function createSelfApi({ store, password, hash = false, studioUrl = null,
     }
     try {
       if (method === 'GET' && action === 'config') {
-        return send(200, { studioUrl: cloud ? studioAddress('https://' + headers.host) : studioUrl, ai });
+        return send(200, { studioUrl: cloud ? studioAddress('https://' + headers.host) : studioUrl, ai,
+          naver: search ? (allowImport ? 'import' : 'view') : undefined });
       }
       if (!store || (studioUrl && !cloud)) return send(503, '온라인 게시판에 연결해 주세요.');
       if (method === 'GET' && action === 'admin-time') return send(200, { signed:hash, time:Date.now() });
@@ -113,6 +134,24 @@ export function createSelfApi({ store, password, hash = false, studioUrl = null,
         return send(403, '셀프 프레임 사이트에서 다시 시도해 주세요.');
       }
       const ip = cloud ? headers['x-vercel-forwarded-for'] || headers['x-real-ip'] || 'public' : 'local';
+      if (action === 'naver' || action === 'naver-photo') {
+        if (!search) throw new Error('NAVER_CONFIG');
+        if (headers['content-type']?.split(';')[0] !== 'application/json') return send(415, '잘못된 요청이에요.');
+        if (!take(action+ip, action === 'naver' ? 20 : 12, 60000)) throw new Error('NAVER_LIMIT');
+        const body = JSON.parse((await read(request, action === 'naver' ? 1024 : 12288)).toString('utf8'));
+        if (!body || Array.isArray(body) || typeof body !== 'object') return send(400, '잘못된 요청이에요.');
+        if (action === 'naver') {
+          const page = await search({ query: body.query, page: body.page });
+          if (!allowImport) for (const item of page.items) delete item.ticket;
+          return send(200, page);
+        }
+        if (!allowImport || !verifyNaverTicket(body.link, body.ticket, naver.clientSecret))
+          return send(403, '사진을 불러오려면 다시 검색해 주세요.');
+        const { bytes, type } = await getPhoto(body.link);
+        response.setHeader('Content-Type', type);
+        response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+        return response.end(bytes);
+      }
       if (action === 'clear') {
         if (!take('admin'+ip, 6, 60000)) return send(429, '1분 뒤 다시 시도해 주세요.');
         const body = JSON.parse((await read(request, 2048)).toString('utf8'));

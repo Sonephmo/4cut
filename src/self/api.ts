@@ -1,4 +1,6 @@
-type Config = { studioUrl:string | null; ai:boolean };
+export type SearchMode = "view" | "import";
+export type NaverPhoto = { title:string; link:string; thumbnail:string; ticket?:string };
+type Config = { studioUrl:string | null; ai:boolean; naver?:SearchMode };
 type Listing = { frames:{id:string; name:string}[]; more:boolean };
 
 let config: Promise<Config> | null = null;
@@ -46,6 +48,12 @@ async function post(action:string, body:Blob | string, headers:Record<string,str
 }
 export async function saveFrame(name:string, png:Blob):Promise<{id:string; name:string}> {
   return (await post("save", png, { "X-Self-Name":encodeURIComponent(name) })).json();
+}
+export async function searchNaver(query:string, page:number): Promise<{items:NaverPhoto[];more:boolean}> {
+  return (await post("naver", JSON.stringify({query,page}))).json();
+}
+export async function openNaverPhoto({link, ticket}:NaverPhoto):Promise<Blob> {
+  return (await post("naver-photo", JSON.stringify({link,ticket}))).blob();
 }
 export async function clearFrames(password:string, onlyId?:string):Promise<number> {
   const confirm = onlyId === undefined ? "CLEAR_SELF_FRAMES" : "DELETE_ONE_FRAME";

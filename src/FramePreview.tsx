@@ -8,10 +8,21 @@ type Props = { frameId: string } & (
   | { selectedShots?: never; sampleSheet: string; selfFrameUrl?: never }
 );
 
+/** Keep decorations oriented as printed, independent of the mirrored camera. */
+export function SelfSlotOverlay({ src, index }: { src: string; index: number }) {
+  const { width, height, slots } = BASIC_FRAME;
+  const { x, y, w, h } = slots[index];
+  return <svg className="self-slot-overlay" aria-hidden="true" viewBox={[x,y,w,h].join(" ")}
+    preserveAspectRatio="none" overflow="hidden">
+    <image href={src} width={width} height={height} preserveAspectRatio="none"/>
+  </svg>;
+}
+
 /** 인화지 좌표는 합성기와 공유하고 화면에 맞춰 SVG 전체를 확대·축소한다. */
 export function FramePreview({ frameId, selectedShots = [], sampleSheet, selfFrameUrl }: Props) {
   const bio = frameId.startsWith("bh_bio");
   const selfFrame = frameId === SELF_FRAME_ID;
+  const fixedSlots = selfFrame && selectedShots.some(shot => shot.selectedOrder != null);
   const { width, height, slots } = bio ? BIO_FRAME : BASIC_FRAME;
   const { quote, brand, brandText } = BASIC_FRAME;
   const info = FRAME_DATA[frameId] ?? FRAME_DATA.designed_default;
@@ -30,7 +41,7 @@ export function FramePreview({ frameId, selectedShots = [], sampleSheet, selfFra
             <image href={sampleSheet} width="200" height="200" preserveAspectRatio="none"/>
           </svg>;
         }
-        const photo = selectedShots[index]?.previewUrl;
+        const photo = (fixedSlots ? selectedShots.find(shot => shot.selectedOrder === index + 1) : selectedShots[index])?.previewUrl;
         return photo ? (
           <image key={index} href={photo} x={x} y={y} width={w} height={h}
             overflow="hidden" preserveAspectRatio="xMidYMid slice" />

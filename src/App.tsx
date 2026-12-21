@@ -2,12 +2,14 @@ import { Home } from "./Home";
 import { SelfLookup } from "./self/SelfLookup";
 import { AiPreview, FrameChoices, Icon, OrderPreview, Wordmark } from "./Booth";
 import { PhotoSelection, StickerEditor } from "./PhotoStudio";
+import { SelfSlotOverlay } from "./FramePreview";
+import { chooseSelfShot, SELF_SHOT_TOTAL, selfSlot } from "./shared/selfShots";
 import { initialStep, previousFromQuantity, isAiFrame, modeFor, HAESOL_ID, SELF_FRAME_ID } from "./shared/flow";
 import { CHIIKAWA_FRAME_ID } from "./shared/chiikawaFrame";
 import { captureCameraFrame } from "./lib/captureFrame";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { asset } from "./design/asset";
-import { composeChiikawaPrint, composeAnimalCrossingPrint, composeBioPrint, composeFinalImageBlob, composeSelfPrint } from "./lib/composeCanvas";
+import { BASIC_FRAME, composeChiikawaPrint, composeAnimalCrossingPrint, composeBioPrint, composeFinalImageBlob, composeSelfPrint } from "./lib/composeCanvas";
 import { transformAnimalCrossingImage } from "./lib/acImageTransform";
 import { hasWebAiKey, setWebAiKey } from "./lib/falClient";
 import { startAudioCountdown } from "./lib/audioCountdown";
@@ -121,7 +123,8 @@ export function App() {
   const [connecting, setConnecting] = useState(false);
   const [muted, setMuted] = useState(false);
   const ai = isAiFrame(frameId);
-  const shotTotal = ai ? SHOT_TOTAL_AC : SHOT_TOTAL;
+  const selfFrame = frameId === SELF_FRAME_ID;
+  const shotTotal = selfFrame ? SELF_SHOT_TOTAL : ai ? SHOT_TOTAL_AC : SHOT_TOTAL;
   const selectTotal = ai ? SELECT_TOTAL_AC : SELECT_TOTAL;
   const isChiikawa = frameId === CHIIKAWA_FRAME_ID;
   const mode = modeFor(frameId);
@@ -286,6 +289,7 @@ export function App() {
 
   const toggleShot = (index: number) => {
     setShots((prev) => {
+      if (selfFrame) return chooseSelfShot(prev, index);
       const selectCap = selectTotal;
       const next = prev.map((s) => ({ ...s }));
       const target = next[index];
@@ -1052,11 +1056,13 @@ export function App() {
   const guideStep = ai ? "AC_CAMERA_GUIDE" : "CAMERA_GUIDE";
   const testMode = isLocalKiosk && !!localHealth?.skipPrint;
   const showingShot = shootingPhase === "gap" && !!lastCapturedUrl;
+  const slotIndex = selfSlot(Math.max(0, currentShot - 1));
+  const slot = BASIC_FRAME.slots[slotIndex];
   const title = choosing ? (isChiikawa ? "캐릭터 스타일을 골라주세요" : "프레임 색상을 골라주세요")
     : step === "QUANTITY" ? "몇 장 인쇄할까요?"
     : guiding ? "촬영을 준비해 주세요"
     : shooting ? `촬영 ${currentShot} / ${shotTotal}`
-    : selecting ? `사진 ${selectTotal}장을 골라주세요`
+    : selecting ? (selfFrame ? "칸마다 한 장씩 골라요" : `사진 ${selectTotal}장을 골라주세요`)
     : step === "DESIGN" ? "네 컷을 꾸며보세요"
     : step === "AC_RESULT" ? "완성된 사진을 확인해 주세요"
     : "";
@@ -1084,6 +1090,7 @@ export function App() {
         {step === "MAIN" ? <Home onSelect={chooseMode}/> : <>
           {title && <div className="stage-heading">
             <h1 aria-live="polite">{title}</h1>
+            {shooting && selfFrame && <strong>{slotIndex + 1}번 칸</strong>}
             {selecting && <strong aria-live="polite">{selectedCount} / {selectTotal}</strong>}
           </div>}
           <div className="stage-body" key={step}>
@@ -1111,15 +1118,18 @@ export function App() {
               <div>
                 <h2>총 <em>{shotTotal}장</em>을 촬영해요</h2>
                 <p>카메라를 보고 포즈를 잡아주세요.<br/>한 컷마다 {COUNTDOWN_SECONDS}초를 센 뒤 자동으로 찍어요.</p>
-                <p>{ai ? "고른 한 장은 AI 변환을 위해 외부 서비스로 전송돼요." : "촬영이 끝나면 마음에 드는 4장을 골라주세요."}</p>
+                <p>{selfFrame ? "1번부터 4번 칸까지 순서대로 두 번 찍고, 칸마다 한 장씩 골라주세요."
+                  : ai ? "고른 한 장은 AI 변환을 위해 외부 서비스로 전송돼요." : "촬영이 끝나면 마음에 드는 4장을 골라주세요."}</p>
                 {cameraError && <p role="alert" className="errorText">{cameraError}</p>}
               </div>
             </div>}
             {shooting && <div className="capture">
-              <div className={"viewfinder " + mode.theme}>
+              <div className={"viewfinder " + mode.theme}
+                style={selfFrame ? { "--ratio": slot.w / slot.h } as CSSProperties : undefined}>
                 {isLocalKiosk ? (localLiveview && <img className="live" src={localLiveview} alt="카메라 실시간 화면" hidden={showingShot}/>) :
                   <video className="live" ref={videoRef} autoPlay muted playsInline hidden={showingShot}/>}
                 {showingShot && <img src={lastCapturedUrl!} alt="방금 찍은 사진"/>}
+                {selfFrame && selfFrameUrl && <SelfSlotOverlay src={selfFrameUrl} index={slotIndex}/>}
                 {showFlash && <div className="flash"/>}
               </div>
               <div className="capture-status" role="status">

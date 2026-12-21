@@ -1,10 +1,11 @@
 import { useRef, type CSSProperties, type Dispatch, type PointerEvent, type SetStateAction } from "react";
 import { asset } from "./design/asset";
-import { FramePreview } from "./FramePreview";
+import { FramePreview, SelfSlotOverlay } from "./FramePreview";
 import { BASIC_FRAME, BIO_FRAME, FRAME_DATA } from "./lib/composeCanvas";
 import { AC_FRAME } from "./shared/animalCrossingFrame";
 import { CHIIKAWA_FRAME, CHIIKAWA_FRAME_ID } from "./shared/chiikawaFrame";
-import { isAiFrame } from "./shared/flow";
+import { isAiFrame, SELF_FRAME_ID } from "./shared/flow";
+import { SELF_SLOT_COUNT } from "./shared/selfShots";
 import type { Shot, StickerPlacement } from "./shared/types";
 import "./photo-studio.css";
 
@@ -16,6 +17,28 @@ type PhotoSelectionProps = {
   onToggle: (index: number) => void;
   error: string | null;
 };
+
+function SelfPhotoPairs({ shots, selfFrameUrl, onToggle }: Pick<PhotoSelectionProps, "shots" | "selfFrameUrl" | "onToggle">) {
+  return <div className="studio-pairs">
+    {BASIC_FRAME.slots.map((slot,i) => (
+      <div className="studio-pair" key={i} role="group" aria-label={`${i + 1}번 칸`}
+        style={{ "--shot-ratio": slot.w / slot.h } as CSSProperties}>
+        <strong>{i + 1}번 칸</strong>
+        {[i,i + SELF_SLOT_COUNT].map((index,pass) => {
+          const shot = shots[index];
+          const selected = shot?.selectedOrder === i + 1;
+          return <button key={index} type="button" className="studio-shot" aria-pressed={selected}
+            aria-label={`${i + 1}번 칸 ${pass === 0 ? "첫" : "두"} 번째 사진`}
+            disabled={!shot?.captured || !shot.previewUrl} onClick={() => onToggle(index)}>
+            {shot?.previewUrl && <img className="studio-photo" src={shot.previewUrl} alt="" draggable={false}/>}
+            {selfFrameUrl && <SelfSlotOverlay src={selfFrameUrl} index={i}/>}
+            {selected && <span className="studio-order" aria-hidden="true">✓</span>}
+          </button>;
+        })}
+      </div>
+    ))}
+  </div>;
+}
 
 export function PhotoSelection({ frameId, selfFrameUrl, shots, selectedShots, onToggle, error }: PhotoSelectionProps) {
   const single = isAiFrame(frameId);
@@ -47,7 +70,9 @@ export function PhotoSelection({ frameId, selfFrameUrl, shots, selectedShots, on
         </div>
         <div className="studio-gallery">
           <div className="studio-contact">
-            <div className="studio-shots">
+            {frameId === SELF_FRAME_ID ?
+              <SelfPhotoPairs shots={shots} selfFrameUrl={selfFrameUrl} onToggle={onToggle}/> :
+              <div className="studio-shots">
               {shots.map(({ index, captured, previewUrl, selectedOrder }) => {
                 const selected = selectedOrder !== null;
                 return (
@@ -60,7 +85,7 @@ export function PhotoSelection({ frameId, selfFrameUrl, shots, selectedShots, on
                   </button>
                 );
               })}
-            </div>
+              </div>}
           </div>
           {error && <p className="studio-error" role="alert">{error}</p>}
         </div>

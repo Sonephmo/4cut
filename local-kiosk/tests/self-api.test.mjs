@@ -7,7 +7,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { PNG } from '../fal-runtime.bundle.mjs';
-import { createSelfApi, photoMask, studioAddress } from '../self-api.mjs';
+import { createSelfApi, naverConfig, photoMask, studioAddress } from '../self-api.mjs';
 import { FrameStore } from '../self-frames.mjs';
 
 const password = 'test-board-only';
@@ -174,4 +174,125 @@ test('local AI is opt-in, honors its daily limit and hides provider details on f
   const failure = await error.post('ai&kind=image', png, consent);
   assert.equal(failure.status, 503);
   assert.doesNotMatch(await failure.text(), /private upstream details/);
+});
+
+const naverQuery = JSON.stringify({ query: '하츠투하츠 이안', page: 1 });
+const naverItem = {
+  title: '이안 &amp; 멤버들', link: 'https://photos.example/a.jpg?album=1&n=2',
+  thumbnail: 'https://search.pstatic.net/common/?src=example',
+};
+const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+
+async function naverStudio(t, env = {}, { fetchImpl, getPhoto } = {}) {
+  const queries = [], photos = [];
+  const config = naverConfig({
+    SELF_NAVER_CLIENT_ID: ' test-naver-id ', SELF_NAVER_CLIENT_SECRET: ' test-naver-secret ', ...env,
+  });
+  const server = await serve(t, {
+    cloud: true,
+    naver: { ...config, fetchImpl: async (url, init) => {
+      queries.push(url.pathname);
+      if (fetchImpl) return fetchImpl(url, init);
+      return Response.json(url.pathname.endsWith('/adult') ? { adult: '0' } : { total: 1, items: [naverItem] });
+    } },
+    getPhoto: async link => {
+      photos.push(link);
+      return getPhoto ? getPhoto(link) : { bytes: jpeg, type: 'image/jpeg' };
+    },
+  });
+  return { ...server, queries, photos };
+}
+
+async function naverJson(response, status = 200) {
+  assert.equal(response.status, status);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const body = await response.text();
+  assert.doesNotMatch(body, /test-naver-|private upstream details/);
+  const parsed = JSON.parse(body);
+  if (status !== 200) assert.match(parsed.error, /[가-힣]/);
+  return parsed;
+}
+
+test('Naver configuration requires both server credentials and explicit import opt-in', async t => {
+  assert.deepEqual(naverConfig({ SELF_NAVER_CLIENT_ID: ' id ', SELF_NAVER_CLIENT_SECRET: ' key ',
+    SELF_NAVER_IMPORT: 'true' }), { clientId: 'id', clientSecret: 'key', allowImport: false });
+  const off = await naverStudio(t, { SELF_NAVER_CLIENT_SECRET: ' ', SELF_NAVER_IMPORT: '1' });
+  assert.deepEqual(await naverJson(await off.request('config')), { studioUrl: off.origin + '/self/', ai: false });
+  await naverJson(await off.post('naver', naverQuery), 503);
+  await naverJson(await off.post('naver-photo', '{}'), 503);
+  assert.deepEqual(off.queries, []);
+  assert.deepEqual(off.photos, []);
+});
+
+test('view mode strips tickets and rejects even a valid ticket issued by the import-enabled studio', async t => {
+  const view = await naverStudio(t);
+  assert.equal((await naverJson(await view.request('config'))).naver, 'view');
+  assert.deepEqual(await naverJson(await view.post('naver', naverQuery)), { items: [naverItem], more: false });
+  const enabled = await naverStudio(t, { SELF_NAVER_IMPORT: '1' });
+  const { items: [item] } = await naverJson(await enabled.post('naver', naverQuery));
+  assert.ok(item.ticket);
+  await naverJson(await view.post('naver-photo', JSON.stringify(item)), 403);
+  assert.deepEqual(view.photos, []);
+});
+
+test('Naver photo import binds the original URL and returns private uncached bytes with their own MIME', async t => {
+  const { request, post, photos } = await naverStudio(t, { SELF_NAVER_IMPORT: '1' });
+  assert.equal((await naverJson(await request('config'))).naver, 'import');
+  const { items: [{ link, ticket }] } = await naverJson(await post('naver', naverQuery));
+  for (const invalid of [{ link }, { link, ticket: 'invalid' }, { link: link + '&x=1', ticket }]) {
+    await naverJson(await post('naver-photo', JSON.stringify(invalid)), 403);
+  }
+  const response = await post('naver-photo', JSON.stringify({ link, ticket }));
+  assert.deepEqual(photos, [naverItem.link]);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('content-type'), 'image/jpeg');
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('cross-origin-resource-policy'), 'same-origin');
+  assert.equal(response.headers.get('access-control-allow-origin'), null);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), jpeg);
+});
+
+test('Naver endpoints reject cross-origin, missing intent, oversized and malformed requests before network use', async t => {
+  const { request, post, queries, photos } = await naverStudio(t, { SELF_NAVER_IMPORT: '1' });
+  for (const action of ['naver', 'naver-photo']) {
+    await naverJson(await request(action), 404);
+    for (const headers of [{ origin: 'https://other.example' }, { origin: '' }, { 'x-self-request': '' }]) {
+      await naverJson(await post(action, naverQuery, headers), 403);
+    }
+    await naverJson(await post(action, png), 415);
+    await naverJson(await post(action, 'x'.repeat(action === 'naver' ? 1025 : 12289)), 413);
+    for (const body of ['{', 'null', '[]']) await naverJson(await post(action, body), 400);
+  }
+  await naverJson(await post('naver', '{"query":" "}'), 400);
+  assert.deepEqual(queries, []);
+  assert.deepEqual(photos, []);
+});
+
+test('Naver limits searches and photo imports independently before upstream calls', async t => {
+  const { post, queries, photos } = await naverStudio(t, { SELF_NAVER_IMPORT: '1' });
+  const { items: [item] } = await naverJson(await post('naver', naverQuery));
+  for (let i = 1; i < 20; i++) await naverJson(await post('naver', naverQuery));
+  await naverJson(await post('naver', naverQuery), 429);
+  assert.equal(queries.length, 40);
+  const body = JSON.stringify({ link: item.link, ticket: item.ticket });
+  for (let i = 0; i < 12; i++) assert.equal((await post('naver-photo', body)).status, 200);
+  await naverJson(await post('naver-photo', body), 429);
+  assert.equal(photos.length, 12);
+});
+
+test('Naver and image reader errors expose only translated failure messages', async t => {
+  const replies = [Response.json({ adult: '1' }), new Response('', { status: 429 }),
+    new Response('', { status: 403 }), new DOMException('test-naver-secret', 'TimeoutError'),
+    new Error('private upstream details')];
+  const search = await naverStudio(t, {}, { fetchImpl() {
+    const reply = replies.shift();
+    if (reply instanceof Error) throw reply;
+    return reply;
+  } });
+  for (const status of [400, 429, 503, 504, 502]) await naverJson(await search.post('naver', naverQuery), status);
+  const failures = ['PHOTO_SIZE', 'PHOTO_FORMAT', 'PHOTO_UNAVAILABLE', 'private upstream details'];
+  const enabled = await naverStudio(t, { SELF_NAVER_IMPORT: '1' }, { getPhoto() { throw new Error(failures.shift()); } });
+  const { items: [item] } = await naverJson(await enabled.post('naver', naverQuery));
+  for (const status of [413, 415, 502, 503]) await naverJson(await enabled.post('naver-photo', JSON.stringify(item)), status);
 });

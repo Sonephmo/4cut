@@ -6,44 +6,27 @@ export const fonts = [
 ] as const;
 export const colors = ["#1d4dfa","#ffffff","#181923","#ffc6da","#fe5465","#ffe371","#a5e6cd","#90d5ff","#bcabff"];
 export const stickers = ["/design-assets/mascots/haesol.png",
-  ...["image 108","image 109","image 110","image 111","image 113","AI_1","경영1","약학1","디보1","상심2","세유1"].map(file => "/design-assets/haesol/" + file + ".svg")];
-export const patterns = ["단색","모눈","도트","체크"];
+  ...["image 108","image 109","image 110","image 111","image 113",
+    "AI_1","AI_2","AI_3","AI_5","AI_7","data_2","data_7","DH_4",
+    "mc_6","mc_6-1","mc_6-2","mc_6-3","mc_6-4","mc_6-5","nurse_7","nurse_8","nurse_8-1","nurse_8-2",
+    "경영1","경영2","디보1","바식1","바식2","상심2","세유1","세유2","시스템1","시스템2","약학1","약학2"
+  ].map(file => "/design-assets/haesol/" + file + ".svg")];
 export type Layer = {
   kind:"text"|"image"|"sticker"; value:string; x:number; y:number; size:number; angle:number;
-  font:number; color:string;
+  font:number; color:string; flip?:boolean; source?:"naver";
 };
-export type Design = { background:string; pattern:number; layers:Layer[]; artwork?:string };
+export type Design = { background:string; layers:Layer[]; artwork?:string };
 export const layer = (kind:Layer["kind"], value:string, size=24, x=143.5, y=364,
   angle=0, color="#ffffff", font=0):Layer => ({kind,value,size,x,y,angle,color,font});
 
-export const presets:{name:string; design:Design}[] = [
-  {name:"해솔 블루", design:{background:colors[0],pattern:1,layers:[
-    layer("text","HAESOL CLUB",10,96,334,0,"#ffed70"),
-    layer("text","우리의 하루",28,96,362,-4),
-    layer("text","✦    ✦    ✦",13,96,392,0,"#ffed70"),
-    layer("sticker",stickers[0],87,226,369,9),
-    layer("text","✦",23,181,328,-12,colors[5]),
-    layer("text","♥",18,26,398,-10,colors[3]),
-  ]}},
-  {name:"러브 레터",design:{background:"#ffcada",pattern:2,layers:[
-    layer("text","with love",42,144,359,-6,"#be1648",3),
-    layer("text","♥  오늘도 함께  ♥",13,145,399,0,"#be1648",1),
-    layer("text","♥",31,42,337,-15,"#ffffff"),layer("text","♥",24,250,369,12,"#ffffff"),
-  ]}},
-  {name:"미드나잇",design:{background:"#161720",pattern:0,layers:[
-    layer("text","✦  ✧  ✦",17,144,327,0,"#d2c4ff"),
-    layer("text","MIDNIGHT",39,143,363), layer("text","우리만의 작은 우주",13,143,400,0,"#d2c4ff",3),
-  ]}},
-  {name:"버터 데이",design:{background:"#ffdf76",pattern:3,layers:[
-    layer("text","Happy Day!",39,143,357,-5,"#133775",2),
-    layer("text","✿   오늘의 네 컷   ✿",14,143,396,0,"#133775"),
-  ]}},
-  {name:"빈 프레임",design:{background:"#ffffff",pattern:0,layers:[]}}
-];
-export function inSlot(x:number, y:number) {
-  return BASIC_FRAME.slots.some(s => x>=s.x && x<s.x+s.w && y>=s.y && y<s.y+s.h);
+// Decorations crossing a photo window must stay editable above an AI background.
+export function overPhoto(l:Layer, box?:Box) {
+  if(!box) return true;
+  const c=Math.abs(Math.cos(l.angle*Math.PI/180)), s=Math.abs(Math.sin(l.angle*Math.PI/180));
+  const w=(box.w*c+box.h*s)/2, h=(box.h*c+box.w*s)/2;
+  return BASIC_FRAME.slots.some(slot => l.x+w>slot.x && l.x-w<slot.x+slot.w && l.y+h>slot.y && l.y-h<slot.y+slot.h);
 }
-export const initialDesign = presets[0].design;
+export const initialDesign:Design = {background:colors[0], layers:[]};
 const images = new Map<string,Promise<HTMLImageElement>>();
 export function load(src:string) {
   const prev = images.get(src);
@@ -96,43 +79,17 @@ export function hit(layer:Layer, box:Box, x:number, y:number) {
   return Math.abs(dx*Math.cos(t)+dy*Math.sin(t)) <= box.w/2+4 && Math.abs(dy*Math.cos(t)-dx*Math.sin(t)) <= box.h/2+4;
 }
 
-export async function draw(design:Design, mode:"edit"|"sample"|"export"|"ai", selected=-1, scale=4) {
+export async function draw(design:Design, mode:"edit"|"sample"|"export"|"ai", scale=4) {
   const {width,height,slots} = BASIC_FRAME;
   const result = canvas(width*scale,height*scale);
   const ctx = result.getContext("2d")!;
   ctx.scale(scale,scale);
   ctx.fillStyle = design.background;
   ctx.fillRect(0,0,width,height);
-  ctx.fillStyle = design.background === "#ffffff" ? "#19386b20" : "#ffffff32";
-  if (design.pattern) {
-    for(let x=0; x<width; x+=14) for(let y=0; y<height; y+=14) {
-      if (design.pattern === 1) {ctx.fillRect(x,y,14,.55);ctx.fillRect(x,y,.55,14);}
-      if (design.pattern === 2) {ctx.beginPath();ctx.arc(x+7,y+7,1.6,0,Math.PI*2);ctx.fill();}
-      if (design.pattern === 3 && ((x+y)/14)%2 === 0) ctx.fillRect(x,y,14,14);
-    }
-  }
   if (design.artwork) ctx.drawImage(await load(design.artwork),0,0,width,height);
   const assets = await Promise.all(design.layers.map(l => l.kind === "text"
     ? document.fonts.load(font(l),l.value || "가").then(()=>null) : load(l.value)));
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  const boxes = design.layers.map((l,i) => {
-    const image = assets[i];
-    ctx.save();
-    ctx.translate(l.x,l.y);
-    ctx.rotate(l.angle*Math.PI/180);
-    let w=l.size, h=l.size;
-    if (image) {
-      h=w*image.naturalHeight/image.naturalWidth;
-      ctx.drawImage(image,-w/2,-h/2,w,h);
-    } else {
-      ctx.font=font(l);
-      ctx.fillStyle=l.color;
-      w=Math.max(8,ctx.measureText(l.value).width);
-      ctx.fillText(l.value,0,0);
-    }
-    ctx.restore();
-    return {w,h};
-  });
   const sample = mode === "sample" ? await load("/design-assets/studio-sample.png") : null;
   slots.forEach(({x,y,w,h},i) => {
     ctx.clearRect(x,y,w,h);
@@ -150,18 +107,25 @@ export async function draw(design:Design, mode:"edit"|"sample"|"export"|"ai", se
       }
     }
   });
-  const active=design.layers[selected];
-  if(active && mode==="edit") {
-    const {w,h}=boxes[selected];
-    ctx.save();ctx.translate(active.x,active.y);ctx.rotate(active.angle*Math.PI/180);
-    ctx.strokeStyle="#14224a";ctx.lineWidth=1.6;ctx.strokeRect(-w/2-4,-h/2-4,w+8,h+8);
-    ctx.strokeStyle="#ffffff";ctx.lineWidth=1;ctx.strokeRect(-w/2-4,-h/2-4,w+8,h+8);
-    for(const x of [-w/2-4,w/2+4]) for(const y of [-h/2-4,h/2+4]){
-      ctx.beginPath();ctx.arc(x,y,2.8,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();
-      ctx.strokeStyle="#1d4dfa";ctx.stroke();
+  const boxes = design.layers.map((l,i) => {
+    const image = assets[i];
+    ctx.save();
+    ctx.translate(l.x,l.y);
+    ctx.rotate(l.angle*Math.PI/180);
+    if(l.flip) ctx.scale(-1,1);
+    let w=l.size, h=l.size;
+    if (image) {
+      h=w*image.naturalHeight/image.naturalWidth;
+      ctx.drawImage(image,-w/2,-h/2,w,h);
+    } else {
+      ctx.font=font(l);
+      ctx.fillStyle=l.color;
+      w=Math.max(8,ctx.measureText(l.value).width);
+      ctx.fillText(l.value,0,0);
     }
     ctx.restore();
-  }
+    return {w,h};
+  });
   return {result,boxes};
 }
 

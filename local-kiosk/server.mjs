@@ -9,7 +9,7 @@ import { SonyCamera } from './camera.mjs';
 import { LocalStore, atomicJson } from './store.mjs';
 import { LocalAi, loadFalKey, falAdapter, imageType } from './ai.mjs';
 import { FrameStore } from './self-frames.mjs';
-import { createSelfApi, studioAddress } from './self-api.mjs';
+import { createSelfApi, naverConfig, studioAddress } from './self-api.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const execFileAsync = promisify(execFile);
@@ -104,6 +104,7 @@ export async function createKioskServer(options = {}) {
   const studioUrl = studioAddress(options.studioUrl ?? (options.previewPage ? null : process.env.SELF_STUDIO_URL || config.SELF_STUDIO_URL));
   const frames = new FrameStore(dataDir);
   const selfApi = createSelfApi({ store: frames, password: pin, studioUrl,
+    naver: options.previewPage ? undefined : naverConfig(process.env),
     key: options.previewPage ? '' : process.env.SELF_FAL_KEY,
     dailyLimit: Number(process.env.SELF_AI_LIMIT) });
 

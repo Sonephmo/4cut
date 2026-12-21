@@ -17,7 +17,11 @@ function image({ blocked = -1, color = 255 } = {}) {
     for (let row = y * 4; row < (y + h) * 4; row++) {
       data.fill(0, (row * width + x * 4) * 4, (row * width + (x + w) * 4) * 4);
     }
-    if (blocked === index) data[(((y + h) * 4 - 1) * width + (x + w) * 4) * 4 - 1] = 1;
+    if (blocked === index) {
+      for (let row = y * 4; row < (y + h) * 4; row++) {
+        data.fill(255, (row * width + x * 4) * 4, (row * width + (x + w) * 4) * 4);
+      }
+    }
   }
   return PNG.sync.write({ width, height, data }, { filterType: 0, deflateLevel: 1 });
 }
@@ -61,7 +65,28 @@ test('newest first with 12 per page and case-insensitive name search', async t =
   assert.deepEqual(await store.list('없는 이름'), { frames: [], more: false });
 });
 
-test('invalid names, invalid PNGs and a single translucent pixel in any opening are rejected', async t => {
+test('decorations inside all four windows survive printing and thumbnail generation', async t => {
+  const { store } = await setup(t);
+  const sheet = PNG.sync.read(frame);
+  for (const [x, y] of slots) {
+    for (let row = y*4; row < y*4+120; row++) {
+      const offset = (row*sheet.width + x*4)*4;
+      sheet.data.fill(Buffer.from([40, 80, 220, 192]), offset, offset + 120*4);
+    }
+  }
+  const { id } = await store.save(PNG.sync.write(sheet), '사진 위 스티커');
+  for (const thumbnail of [false,true]) {
+    const result = PNG.sync.read(await store.lookup(id,thumbnail));
+    const scale = thumbnail ? 1 : 4;
+    for (const [x,y] of slots) {
+      const i = (y*result.width+x)*scale*4;
+      assert.deepEqual([...result.data.subarray(i, i+4)], [40,80,220,192]);
+      assert.equal(result.data[i+60*scale*4+3], 0);
+    }
+  }
+});
+
+test('invalid names, invalid PNGs and fully covered photo openings are rejected', async t => {
   const { store } = await setup(t);
   const damaged = Buffer.from(frame);
   damaged[damaged.length - 1] ^= 1;
