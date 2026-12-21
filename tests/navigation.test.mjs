@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
@@ -76,6 +77,15 @@ test("the main pair leads five printable cards, with a noninteractive Cha World 
   assert.equal(cards.length, 5);
   assert.match(cards[0], /frame-bio/);
   for (const card of cards) assert.match(card, /class="sample-print"/);
+  const portraits = new Set();
+  for (const theme of ["bio", "haesol", "basic"]) {
+    const card = cards.find(item => item.includes("frame-" + theme));
+    const photos = new Set(card.match(/\/design-assets\/[a-z]+-sample\.png/g));
+    assert.equal(photos.size, 1, theme + " must keep one cast across colors");
+    const [path] = photos;
+    portraits.add(createHash("sha256").update(await readFile("public" + path)).digest("hex"));
+  }
+  assert.equal(portraits.size, 3, "each four-cut theme needs different portraits");
   assert.match(html, /차의월드.*COMING SOON/s);
   assert.doesNotMatch(html, /<button[^>]*chaworld|이용 방법|\/api\/print-samples/);
 });

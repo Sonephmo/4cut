@@ -50,7 +50,9 @@ export function SamplePrint({ frameId, style = "human", alternate = false }: Sam
   const chiikawa = frameId === CHIIKAWA_FRAME_ID;
   const ai = chiikawa || frameId === FOREST_ID;
   const haesol = frameId === HAESOL_ID;
-  const sheet = chiikawa ? CHIIKAWA_FRAME : ai ? AC_FRAME : frameId.startsWith("bh_bio") ? BIO_FRAME : BASIC_FRAME;
+  const bio = frameId.startsWith("bh_bio");
+  const sheet = chiikawa ? CHIIKAWA_FRAME : ai ? AC_FRAME : bio ? BIO_FRAME : BASIC_FRAME;
+  const portraits = bio ? "studio-sample.png" : haesol ? "haesol-sample.png" : "basic-sample.png";
   const forestImage = alternate ? "main/image-134.png" : "main/image-136.png";
   const color = haesol ? "color_83BEFE" : frameId === "basic_001" ? "basic_black" :
     frameId === "bh_bio" ? "bh_bio_pink" : frameId;
@@ -68,7 +70,7 @@ export function SamplePrint({ frameId, style = "human", alternate = false }: Sam
   return <span className="sample-print" style={{ aspectRatio }}>
     {ai ? <AiPreview chiikawa={chiikawa} sample
       imageUrl={asset(chiikawa ? characterSamples[style] : forestImage)} /> :
-      <FramePreview frameId={color} sampleSheet={asset("studio-sample.png")} />}
+      <FramePreview frameId={color} sampleSheet={asset(portraits)} />}
     {haesol && <svg className="sample-stickers" aria-hidden="true" viewBox={`0 0 ${sheet.width} ${sheet.height}`}>
       <image href={asset("haesol/image 113.svg")} x="45" y="299" width="48" height="48" />
       <image href={asset("haesol/mc_6.svg")} x="194" y="299" width="48" height="48" />
