@@ -16,6 +16,14 @@ const consent = { 'x-self-consent': 'yes', 'x-self-prompt': encodeURIComponent('
 const png = PNG.sync.write({ width: 1, height: 1, data: Buffer.from([0, 0, 255, 255]) });
 const clear = JSON.stringify({ password, confirm: 'CLEAR_SELF_FRAMES' });
 
+function packImages(...images) {
+  return Buffer.concat(images.flatMap(image => {
+    const prefix = Buffer.alloc(4);
+    prefix.writeUInt32BE(image.length);
+    return [prefix, image];
+  }));
+}
+
 async function serve(t, options = {}) {
   const tmp = await fs.mkdtempDisposable(path.join(os.tmpdir(), 'haesol-api-'));
   const store = new FrameStore(tmp.path);
@@ -160,6 +168,43 @@ test('AI checks consent and prompt before reserving cloud quota and generating a
   }
   assert.equal((await post('ai&kind=image', png, consent)).status, 429);
   assert.equal(calls.length, 1);
+});
+
+test('AI accepts ordered PNG references for images and frames with one quota charge per edit', async t => {
+  const { post, calls } = await serve(t, { cloud: true, key, dailyLimit: 2 });
+  const prompt = '[원본]에 [참고 2] 색과 [참고 1] 모양을 쓰고 [참고 2]도 넣어 줘';
+  const headers = { ...consent, 'content-type': 'application/octet-stream', 'x-self-prompt': encodeURIComponent(prompt) };
+  const red = PNG.sync.write({ width: 1, height: 1, data: Buffer.from([255, 0, 0, 255]) });
+  const body = packImages(png, red, png);
+  assert.equal((await post('save', body, headers)).status, 415);
+  assert.equal((await post('ai&kind=image', body, { ...headers, 'x-self-consent': '' })).status, 400);
+  await checkPng(await post('ai&kind=image', body, headers));
+  assert.deepEqual(calls[0], { kind: 'image', image: png, mask: undefined, key, prompt, references: [red, png] });
+
+  const references = [red, png, red, png, red];
+  await checkPng(await post('ai&kind=frame', packImages(photoMask(), ...references), headers));
+  assert.deepEqual(calls[1], { kind: 'frame', image: photoMask(), mask: photoMask(), key, prompt, references });
+  assert.equal((await post('ai&kind=image', body, headers)).status, 429);
+  assert.equal(calls.length, 2);
+});
+
+test('malformed, excessive or oversized PNG packages are rejected before quota reservation', async t => {
+  let reservations = 0;
+  const { post, calls } = await serve(t, { cloud: true, key, dailyLimit: 1, reserve: () => reservations++ });
+  const headers = { ...consent, 'content-type': 'application/octet-stream' };
+  const valid = packImages(png, png);
+  const tooWide = PNG.sync.write({ width: 1025, height: 1, data: Buffer.alloc(1025 * 4) });
+  for (const body of [
+    Buffer.alloc(0), png, packImages(png), packImages(png, Buffer.alloc(0)),
+    valid.subarray(0, -1), Buffer.concat([valid, Buffer.alloc(3)]),
+    Buffer.concat([valid, Buffer.alloc(4, 255)]), packImages(...Array(7).fill(png)),
+    packImages(Buffer.alloc(100), png), packImages(png, png.subarray(0, -1)), packImages(png, tooWide),
+  ]) {
+    assert.equal((await post('ai&kind=image', body, headers)).status, 400);
+  }
+  assert.equal((await post('ai&kind=image', Buffer.alloc(4_350_001), headers)).status, 413);
+  assert.equal(reservations, 0);
+  assert.equal(calls.length, 0);
 });
 
 test('unlimited skips only daily reservations and still requires consent and rate limits', async t => {

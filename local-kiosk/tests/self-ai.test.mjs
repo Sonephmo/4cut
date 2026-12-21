@@ -70,6 +70,68 @@ test('single image edit submits once and downloads without credentials', async (
   assert.deepEqual(calls.downloads, ['https://v3.fal.media/result.png']);
 });
 
+test('repeated source labels reuse the single original upload', async () => {
+  const { calls, run } = provider();
+  const prompt = '[원본]에서 [원본]의 배경만 바꿔 줘';
+  await run({ ...input, prompt });
+  assert.equal(calls.uploads.length, 1);
+  const request = calls.submissions[0].input;
+  assert.match(request.prompt, /first image.*\[원본\]/);
+  assert.ok(request.prompt.endsWith(prompt));
+});
+
+test('image references are sanitized, numbered in upload order and submitted once', async () => {
+  const { calls, run } = provider();
+  const prompt = '[원본]에 [참고 5]의 색과 [참고 1]의 모양, [참고 5]의 배경을 써 줘';
+  const references = [write(1, 1, Buffer.from([1, 2, 3, 0])), write(1024, 1), write(1, 1024), input.image, output];
+  await run({ ...input, references, prompt });
+  assert.equal(calls.submissions.length, 1);
+  assert.equal(calls.uploads.length, 6);
+  const request = calls.submissions[0].input;
+  assert.deepEqual(request.image_urls, ['image.png', ...references.map((_, i) => `reference-${i + 1}.png`)]
+    .map(name => 'https://fal.media/' + name));
+  assert.deepEqual(PNG.sync.read(Buffer.from(calls.uploads[1])).data, Buffer.alloc(4));
+  assert.deepEqual(PNG.sync.read(Buffer.from(calls.uploads[5])).data, PNG.sync.read(output).data);
+  assert.equal(request.background, undefined);
+  assert.match(request.prompt, /first image.*\[원본\]/);
+  for (let i = 1; i <= 5; i++) assert.ok(request.prompt.includes(`[참고 ${i}] = image ${i + 1}`));
+  assert.ok(request.prompt.endsWith(prompt));
+});
+
+test('frame references follow the mask and preserve the four protected openings', async () => {
+  const { calls, run } = provider();
+  const prompt = '[참고 2] 느낌으로 [참고 1]을 배치해 줘';
+  const result = PNG.sync.read(await run({ ...frameInput, prompt, references: [input.image, output] }));
+  assert.equal(calls.submissions.length, 1);
+  const request = calls.submissions[0].input;
+  assert.deepEqual(request.image_urls, ['image.png', 'mask.png', 'reference-1.png', 'reference-2.png']
+    .map(name => 'https://fal.media/' + name));
+  assert.match(request.prompt, /second image is a mask/);
+  assert.match(request.prompt, /four black photo slots unchanged/);
+  assert.ok(request.prompt.includes('[참고 1] = image 3'));
+  assert.ok(request.prompt.includes('[참고 2] = image 4'));
+  assert.ok(request.prompt.endsWith(prompt));
+  assert.ok(PNG.sync.read(Buffer.from(calls.uploads[0])).data.equals(maskData));
+  for (const x of [40, 592]) for (const y of [36, 632]) {
+    assert.equal(result.data.readUInt32BE((y * result.width + x) * 4), 0);
+  }
+});
+
+test('all references are validated before the first storage or queue request', async () => {
+  let requests = 0;
+  const fetch = async () => { requests++; throw new Error('Unexpected request'); };
+  const corrupt = Buffer.from(input.image);
+  corrupt[corrupt.length - 1] ^= 1;
+  for (const references of [
+    null, input.image, [null], Array(6).fill(input.image), [write(1025, 1)], [write(1, 1025)],
+    [input.image, corrupt], [Buffer.alloc(4_350_000)],
+  ]) {
+    await assert.rejects(runSelfAI({ ...input, references }, { fetch }), /SELF_AI_INVALID_INPUT/);
+  }
+  await assert.rejects(runSelfAI({ ...frameInput, references: [input.image, corrupt] }, { fetch }), /SELF_AI_INVALID_INPUT/);
+  assert.equal(requests, 0);
+});
+
 test('storage and queue credit failures are distinguished from prompt errors without disclosing details', async () => {
   const locked = () => Response.json({ detail: 'User is locked due to exhausted balance. Private account info.' }, { status:403 });
   const storage = provider({ initiate:locked });

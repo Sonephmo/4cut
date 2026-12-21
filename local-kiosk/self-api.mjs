@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { PNG } from './fal-runtime.bundle.mjs';
-import { runSelfAI } from './self-ai.mjs';
+import { runSelfAI, SELF_MAX_BYTES, unpackSelfAIImages } from './self-ai.mjs';
 import { createNaverSearch, verifyNaverTicket } from './self-naver.mjs';
 import { fetchPublicPhoto } from './self-photo.mjs';
 
@@ -11,8 +11,7 @@ export function studioAddress(value) {
   return url.origin + '/self/';
 }
 
-const maxBytes = 4_350_000;
-async function read(request, limit = maxBytes) {
+async function read(request, limit = SELF_MAX_BYTES) {
   if (+request.headers['content-length'] > limit) throw new Error('SIZE');
   const chunks = [];
   let length = 0;
@@ -168,7 +167,8 @@ export function createSelfApi({ store, password, hash = false, studioUrl = null,
           return send(403, '운영자 비밀번호를 확인해 주세요.');
         return send(200, { count: await store.clear(body.onlyId) });
       }
-      if (headers['content-type'] !== 'image/png') return send(415, 'PNG 파일만 올릴 수 있어요.');
+      const packed = action === 'ai' && headers['content-type'] === 'application/octet-stream';
+      if (!packed && headers['content-type'] !== 'image/png') return send(415, 'PNG 파일만 올릴 수 있어요.');
       if (action === 'save') {
         if (!take('save'+ip, 45, 60000)) return send(429, '잠시 후 다시 저장해 주세요.');
         if (cloud && !password) return send(503, '게시판 운영자 설정을 확인해 주세요.');
@@ -181,14 +181,15 @@ export function createSelfApi({ store, password, hash = false, studioUrl = null,
         const prompt = decodeURIComponent(headers['x-self-prompt'] || '').trim();
         if (!['image','frame'].includes(kind) || !prompt || prompt.length > 400 || headers['x-self-consent'] !== 'yes')
           return send(400, '요청 문장과 외부 전송 동의를 확인해 주세요.');
-        const image = await read(request);
+        const body = await read(request);
+        const images = packed ? unpackSelfAIImages(body) : { image: body };
         if (!take('ai'+ip, 10, 60000)) return send(429, '1분 뒤 다시 시도해 주세요.');
         if (!unlimited) {
           const day = new Date().toISOString().slice(0,10);
           if (reserve) await reserve(day, limit);
           else if (!take('daily'+day, limit, 86400000)) throw new Error('SELF_AI_LIMIT');
         }
-        const result = await generate({ kind, prompt, image, key, mask:kind === 'frame' ? photoMask() : undefined });
+        const result = await generate({ kind, prompt, ...images, key, mask:kind === 'frame' ? photoMask() : undefined });
         return send(200, result);
       }
       return send(404, '지원하지 않는 요청이에요.');

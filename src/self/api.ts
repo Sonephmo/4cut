@@ -1,3 +1,5 @@
+import { referencePayload, selfMaxBytes } from "./referencePayload";
+
 export type SearchMode = "view" | "import";
 export type NaverPhoto = { title:string; link:string; thumbnail:string; ticket?:string };
 type Config = { studioUrl:string | null; ai:boolean; naver?:SearchMode };
@@ -42,7 +44,7 @@ export async function retrieveFrame(id:string) {
 }
 
 async function post(action:string, body:Blob | string, headers:Record<string,string> = {}) {
-  if (body instanceof Blob && body.size > 4350000) throw new Error("이미지가 너무 커요. 더 작은 파일을 골라 주세요.");
+  if (body instanceof Blob && body.size > selfMaxBytes) throw new Error("이미지가 너무 커요. 더 작은 파일을 골라 주세요.");
   return call("/api/self?action=" + action, { method:"POST", body,
     headers:{ "X-Self-Request":"1", "Content-Type":typeof body === "string" ? "application/json" : "image/png", ...headers } });
 }
@@ -73,6 +75,10 @@ export async function clearFrames(password:string, onlyId?:string):Promise<numbe
   }
   return (await (await post("clear", JSON.stringify({ ...credentials, onlyId, confirm }))).json()).count;
 }
-export async function editAI(kind:"image"|"frame", prompt:string, png:Blob):Promise<Blob> {
-  return (await post("ai&kind=" + kind, png, { "X-Self-Consent":"yes", "X-Self-Prompt":encodeURIComponent(prompt) })).blob();
+export async function editAI(kind:"image"|"frame", prompt:string, png:Blob, references:string[] = []):Promise<Blob> {
+  const body = references.length ? await referencePayload(kind, png, references) : png;
+  return (await post("ai&kind=" + kind, body, {
+    "Content-Type":references.length ? "application/octet-stream" : "image/png",
+    "X-Self-Consent":"yes", "X-Self-Prompt":encodeURIComponent(prompt)
+  })).blob();
 }

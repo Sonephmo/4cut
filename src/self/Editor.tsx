@@ -5,9 +5,11 @@ import { colors, draw, exportPNG, fonts, hit, imageBlob, initialDesign, keepAbov
   normalized, releaseArt, stickers, type Box, type Design, type Layer } from "./art";
 import { editAI, getStudioConfig, saveFrame, type SearchMode } from "./api";
 import { editPhoto, type PhotoEffect } from "./cutout";
-import { AIRequest, PhotoEffects, PhotoPreview, PhotoStrip } from "./PhotoTools";
+import { AIComposer } from "./AIComposer";
+import { EditTarget, PhotoEffects, PhotoPreview, PhotoStrip } from "./PhotoTools";
 import { CameraCapture } from "./CameraCapture";
 import "./editor.css";
+import "./composer.css";
 import { Selection } from "./Selection";
 import { NaverSearch } from "./NaverSearch";
 
@@ -79,6 +81,7 @@ export function Editor({onBack}:{onBack:()=>void}) {
   const [naver,setNaver]=useState<SearchMode>();
   const [searching,setSearching]=useState(false);
   const [ai,setAI]=useState(false);
+  const [uploads,setUploads]=useState<string[]>([]);
   const [aiMode,setAIMode]=useState<"image"|"frame">("image");
   const [candidate,setCandidate]=useState<{design:Design;index?:number}|null>(null);
   const [busy,setBusy]=useState("");
@@ -237,13 +240,13 @@ export function Editor({onBack}:{onBack:()=>void}) {
       suggestPhoto(await editPhoto(await load(chosen.value),mode));
     });
   }
-  async function generate(prompt:string) {
+  async function generate(prompt:string, references:string[]) {
     const one=aiMode==="image";
     if(!ai || (one && (chosen?.kind!=="image" || chosen.source==="naver")))return;
     const foreground=layers.filter((l,i)=>keepAboveBackground(l,boxes[i]));
     const source=one ? await imageBlob(chosen.value) :
       await exportPNG({...design,layers:layers.filter(l=>!foreground.includes(l))},true);
-    const result=await editAI(aiMode,prompt,source);
+    const result=await editAI(aiMode,prompt,source,references);
     const value=await normalized(result,one?1024:1728);
     if(one)suggestPhoto(value);
     else setCandidate({design:{...design,artwork:value,layers:foreground}});
@@ -251,7 +254,7 @@ export function Editor({onBack}:{onBack:()=>void}) {
   async function publish() {
     const saved=await saveFrame(title.trim(),await exportPNG(design));
     setTitle(saved.name);setModal("saved");
-    setDesign(initialDesign);setPast([]);setFuture([]);select(-1);
+    setDesign(initialDesign);setUploads([]);setPast([]);setFuture([]);select(-1);
     try {sessionStorage.removeItem(draftKey);}catch{}
     releaseArt();
   }
@@ -305,25 +308,23 @@ export function Editor({onBack}:{onBack:()=>void}) {
     if(tab===4) {
       const image=aiMode==="image";
       return <>
-        <h2>AI 스튜디오</h2>
+
         <div className="se-actions se-modes">
           <button aria-pressed={!image} onClick={()=>setAIMode("frame")}>프레임 디자인</button>
           <button aria-pressed={image} onClick={openImageAI}>이미지 편집</button>
         </div>
-        {image && photos}
+        {image && <EditTarget layers={layers} selected={selected} pick={select}/>}
         {image && chosen?.kind!=="image" ?
           <button className="se-link" onClick={()=>setTab(1)}><FileImage/>편집할 이미지 추가하기</button>:
           <>
-            {image ? <PhotoEffects preview={previewEffect}/> : <>
-              <p>배경색과 글자, 스티커, 사진 칸 위치로 빈 곳을 꾸며요. 직접 추가한 이미지와 사진 칸에 걸친 장식은 AI에 보내지 않고 따로 남겨요.</p>
-            </>}
+            {!image && <p className="ai-tip">사진 칸을 비워 두고 배경을 꾸며요. 참고할 사진만 문장에 넣어 주세요.</p>}
             {image && chosen.source==="naver" ?
               <p className="se-info">네이버에서 가져온 이미지는 이 기기에서만 편집해요.</p> :
-              ai ? <>
-                {image && <h2>문장으로 편집</h2>}
-                <AIRequest key={image?"image"+selected:"frame"} image={image}
-                  generate={prompt=>void work("AI가 시안을 만들고 있어요",()=>generate(prompt))}/>
-              </> : <p className="se-info">{image?"문장으로 편집하는 기능은":"AI 프레임 디자인은"} 운영자가 외부 AI를 켜면 열려요.</p>}
+              ai ? <AIComposer key={image?"image"+selected:"frame"} layers={layers} target={image?selected:-1}
+                uploads={uploads} onUpload={added=>setUploads(prev=>[...prev,...added])}
+                generate={(prompt,refs)=>void work("AI가 시안을 만들고 있어요",()=>generate(prompt,refs))}/>
+                : <p className="se-info">{image?"문장으로 편집하는 기능은":"AI 프레임 디자인은"} 운영자가 외부 AI를 켜면 열려요.</p>}
+            {image && <><h2>기기에서 편집</h2><PhotoEffects preview={previewEffect}/></>}
           </>}
       </>;
     }
@@ -339,7 +340,7 @@ export function Editor({onBack}:{onBack:()=>void}) {
 
   const alert=error && <p role="alert" className="se-alert">{error}</p>;
   const close=busy ? undefined : ()=>{setModal(null);setCandidate(null);setError("");};
-  return <main className="se">
+  return <main className={tab===4?"se se-ai":"se"}>
     <header className="se-top">
       <button onClick={onBack} aria-label="시작 화면"><ArrowLeft/><Wordmark/></button>
       <div className="se-history">
@@ -393,7 +394,7 @@ export function Editor({onBack}:{onBack:()=>void}) {
     {!modal && !candidate && alert}
     {modal==="reset" && <Modal title="빈 프레임으로 시작할까요?" close={close}>
       <p>지금까지 꾸민 내용은 실행 취소로 복원할 수 있어요.</p>
-      <button className="se-primary" onClick={()=>{update(initialDesign);select(-1);close?.();}}>새로 만들기</button>
+      <button className="se-primary" onClick={()=>{update(initialDesign);setUploads([]);select(-1);close?.();}}>새로 만들기</button>
     </Modal>}
     {(modal==="preview" || candidate) && <Modal title={candidate?"AI 시안":"인화 미리보기"} close={close}>
       {candidate?.index!==undefined ?

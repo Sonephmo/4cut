@@ -5,7 +5,10 @@ const MODEL = 'google/nano-banana-3/edit';
 const WIDTH = 1148, HEIGHT = 1728;
 const MAX_INPUT = 8 * 1024 * 1024;
 const MAX_DOWNLOAD = 12 * 1024 * 1024;
-const MAX_RESPONSE = 4_350_000;
+export const SELF_MAX_BYTES = 4_350_000;
+const MAX_REFERENCES = 5;
+const REFERENCE_EDGE = 1024;
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const MAX_WAIT = 105_000;
 const INVALID = 'SELF_AI_INVALID_INPUT';
 const BAD_RESULT = 'SELF_AI_RESULT_INVALID';
@@ -23,14 +26,15 @@ function providerFailure(status, body) {
   return 'SELF_AI_FAILED';
 }
 
-function decode(bytes, code) {
+function checkPng(bytes, code, maxEdge = 8192) {
   const invalid = new SelfAIError(code);
   if (!Buffer.isBuffer(bytes) || bytes.length < 45 ||
-      bytes.length > (code === INVALID ? MAX_INPUT : MAX_DOWNLOAD)) throw invalid;
+      bytes.length > (code === INVALID ? MAX_INPUT : MAX_DOWNLOAD) ||
+      !bytes.subarray(0, 8).equals(PNG_SIGNATURE)) throw invalid;
   const w = bytes.readUInt32BE(16), h = bytes.readUInt32BE(20);
   // Only static, non-interlaced PNGs. Check dimensions before pngjs allocates
   // memory, including rejection of any second header and appended data.
-  if (!w || !h || w > 8192 || h > 8192 || w * h > 8388608 ||
+  if (!w || !h || w > maxEdge || h > maxEdge || w * h > 8388608 ||
       bytes.readUInt32BE(8) !== 13 || bytes[28] !== 0) throw invalid;
   for (let i = 8; i < bytes.length;) {
     if (i + 12 > bytes.length) throw invalid;
@@ -41,6 +45,29 @@ function decode(bytes, code) {
     if ((type === 'IHDR') !== first || type === 'acTL' ||
         i > bytes.length || (type === 'IEND') !== (i === bytes.length)) throw invalid;
   }
+}
+
+// The first length-prefixed PNG is the source. Reject invalid framing and PNG
+// structure before reserving quota. Full decoding happens before any upload.
+export function unpackSelfAIImages(body) {
+  const images = [];
+  for (let offset = 0; offset < body.length;) {
+    if (images.length > MAX_REFERENCES || body.length - offset < 4) throw new SelfAIError(INVALID);
+    const length = body.readUInt32BE(offset);
+    offset += 4;
+    if (!length || length > body.length - offset) throw new SelfAIError(INVALID);
+    const png = body.subarray(offset, offset + length);
+    checkPng(png, INVALID, images.length ? REFERENCE_EDGE : undefined);
+    images.push(png);
+    offset += length;
+  }
+  if (images.length < 2) throw new SelfAIError(INVALID);
+  const [image, ...references] = images;
+  return { image, references };
+}
+
+function decode(bytes, code, maxEdge) {
+  checkPng(bytes, code, maxEdge);
   try {
     const image = PNG.sync.read(bytes);
     // Do not upload invisible RGB data or pass through metadata.
@@ -49,7 +76,7 @@ function decode(bytes, code) {
     }
     return image;
   } catch {
-    throw invalid;
+    throw new SelfAIError(code);
   }
 }
 
@@ -114,12 +141,22 @@ async function download(link, request) {
   return decode(Buffer.concat(chunks), BAD_RESULT);
 }
 
-async function edit({ kind, image, mask, prompt, key }, { request, signal, pollMs }) {
+async function edit({ kind, image, mask, references = [], prompt, key }, { request, signal, pollMs }) {
   if (typeof key !== 'string' || !key.trim() || /[\r\n]/.test(key)) throw new SelfAIError('SELF_AI_NOT_CONFIGURED');
   if (!['image', 'frame'].includes(kind) || typeof prompt !== 'string' || !prompt.trim() ||
-      prompt.length > 16000 || (kind === 'image' && mask != null)) throw new SelfAIError(INVALID);
+      prompt.length > 16000 || (kind === 'image' && mask != null) ||
+      !Array.isArray(references) || references.length > MAX_REFERENCES) throw new SelfAIError(INVALID);
+  if (references.length) {
+    let bytes = 0;
+    for (const png of [image, ...references]) {
+      if (!Buffer.isBuffer(png)) throw new SelfAIError(INVALID);
+      bytes += 4 + png.length;
+    }
+    if (bytes > SELF_MAX_BYTES) throw new SelfAIError(INVALID);
+  }
   const source = decode(image, INVALID);
   const stencil = kind === 'frame' ? decode(mask, INVALID) : null;
+  const examples = references.map(png => decode(png, INVALID, REFERENCE_EDGE));
   if (stencil) prepareFrame(source, stencil);
 
   const client = createClient({ credentials: key.trim(), fetch: request });
@@ -129,6 +166,20 @@ async function edit({ kind, image, mask, prompt, key }, { request, signal, pollM
   );
   const image_urls = [await upload(source, 'image.png')];
   if (stencil) image_urls.push(await upload(stencil, 'mask.png'));
+  const instructions = stencil ? [
+    'Edit the first image as a full-bleed, flat photo booth print. The second image is a mask.',
+    'Only edit white mask areas. Keep all four black photo slots unchanged. Do not render the mask.',
+  ] : [];
+  if (examples.length || prompt.includes('[원본]')) {
+    instructions.push('Edit the first image, the source labeled [원본].');
+  }
+  if (examples.length) {
+    instructions.push('Use the following images as references for the matching labels in the request:');
+    for (const [index, png] of examples.entries()) {
+      image_urls.push(await upload(png, `reference-${index + 1}.png`));
+      instructions.push(`[참고 ${index + 1}] = image ${image_urls.length}`);
+    }
+  }
   if (!image_urls.every(link => typeof link === 'string' && URL.canParse(link) && new URL(link).protocol === 'https:')) {
     throw new SelfAIError('SELF_AI_FAILED');
   }
@@ -136,11 +187,7 @@ async function edit({ kind, image, mask, prompt, key }, { request, signal, pollM
     image_urls,
     // Keep the background clear when editing a cutout for the frame.
     ...(!stencil && source.data.some((v, i) => i % 4 === 3 && v === 0) ? { background: 'transparent' } : {}),
-    prompt: stencil ? [
-      'Edit the first image as a full-bleed, flat photo booth print. The second image is a mask.',
-      'Only edit white mask areas. Keep all four black photo slots unchanged. Do not render the mask.',
-      prompt.trim(),
-    ].join('\n') : prompt.trim(),
+    prompt: [...instructions, prompt.trim()].join('\n'),
     num_images: 1, limit_generations: true, resolution: '1K',
     aspect_ratio: stencil ? '2:3' : 'auto', output_format: 'png', safety_tolerance: '2',
   };
@@ -166,7 +213,7 @@ async function edit({ kind, image, mask, prompt, key }, { request, signal, pollM
   const { data } = await client.queue.result(MODEL, options);
   const output = await download(data?.images?.[0]?.url, request);
   const png = PNG.sync.write(stencil ? fitFrame(output, stencil) : output);
-  if (png.length > MAX_RESPONSE) throw new SelfAIError('SELF_AI_RESULT_TOO_LARGE');
+  if (png.length > SELF_MAX_BYTES) throw new SelfAIError('SELF_AI_RESULT_TOO_LARGE');
   return png;
 }
 
