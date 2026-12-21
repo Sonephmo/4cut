@@ -13,7 +13,7 @@ const layers=[
 
 test("only referenced assets are numbered, in first occurrence order including duplicates",()=>{
   const [upload,original,search,mascot,hat]=promptAssets(layers,0,["unused"]);
-  const a=describePrompt([original,"에 ",hat,"을 씌우고 ",mascot,"도 ",hat,"을 쓰게 해 줘",search]);
+  const a=describePrompt([original,"에 ",hat,"을 씌우고 ",mascot,"도 ",hat,"을 쓰게 해 줘"]);
   assert.equal(a.text,"[원본]에 [참고 1]을 씌우고 [참고 2]도 [참고 1]을 쓰게 해 줘");
   assert.deepEqual(a.references,["hat","mascot"]);
   assert.equal(a.ready,true);
@@ -23,11 +23,24 @@ test("only referenced assets are numbered, in first occurrence order including d
   assert.equal(b.labels.get(mascot.id),"참고 1");
 });
 
-test("frame mode includes photos only if explicitly mentioned and never includes a search image",()=>{
-  const [photo,local,sticker,,caption]=promptAssets(layers,-1,[]);
-  const draft=describePrompt(["\u200b",local,sticker,photo,"에게 ",caption,"이라고 말해"]);
-  assert.equal(draft.text,"[참고 1][참고 2]에게 “안녕”이라고 말해");
-  assert.deepEqual(draft.references,["mascot","myPhoto"]);
+test("a search photo can be the edit target without being sent twice as a reference",()=>{
+  const [photo,search,sticker]=promptAssets(layers,1,[]);
+  assert.equal(search.type,"original");
+  const draft=describePrompt([search,"에 ",photo,"와 ",sticker,"를 넣어 줘"]);
+  assert.equal(draft.text,"[원본]에 [참고 1]와 [참고 2]를 넣어 줘");
+  assert.deepEqual(draft.references,["myPhoto","mascot"]);
+});
+
+test("image edits and frame designs include search references only when inserted",()=>{
+  for(const target of [-1,0]){
+    const [,search,sticker,,caption]=promptAssets(layers,target,[]);
+    assert.equal(search.type,"reference");
+    assert.equal(search.label,"네이버 사진 2");
+    assert.deepEqual(describePrompt(["여기에 ",sticker," 넣기"]).references,["mascot"]);
+    const draft=describePrompt(["\u200b",search,sticker,search,"에게 ",caption,"이라고 말해"]);
+    assert.equal(draft.text,"[참고 1][참고 2][참고 1]에게 “안녕”이라고 말해");
+    assert.deepEqual(draft.references,["search","mascot"]);
+  }
 });
 
 test("requests need instructions, up to five different references and 400 characters",()=>{

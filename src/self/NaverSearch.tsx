@@ -82,7 +82,7 @@ export function NaverSearch({mode,close,add}:{mode:SearchMode;close:()=>void;add
       <button className="se-primary" aria-label="검색" disabled={!!busy || !input.trim()}><Search/></button>
     </form>
     <p className="ns-note">{mode==="import"
-      ? "사진을 누르면 프레임에 들어가요. 편집과 공개가 허용된 사진만 골라 주세요."
+      ? "사진을 누르면 프레임에 들어가요. AI 전송, 편집, 공개가 허용된 사진만 골라 주세요."
       : "사진을 누르면 새 탭에서 원본을 볼 수 있어요."}</p>
     {error && <p role="alert" className="ns-error">{error}</p>}
     <div className="ns-body" ref={list} aria-busy={!!busy}>

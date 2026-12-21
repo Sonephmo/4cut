@@ -1,7 +1,7 @@
 import type { Layer } from "./art";
 
 export type PromptAsset = {
-  id:string; label:string; src:string; type:"original"|"reference"|"text"|"local";
+  id:string; label:string; src:string; type:"original"|"reference"|"text";
 };
 export const referenceLimit = 5;
 export const promptLimit = 400;
@@ -10,9 +10,10 @@ export function promptAssets(layers:Layer[], target:number, uploads:string[]):Pr
   let image=0, sticker=0;
   layers.forEach((l,i)=>{
     if(l.kind==="text" && !l.value.trim())return;
-    const original=i===target && l.kind==="image" && !l.source;
-    const type=l.source ? "local" : original ? "original" : l.kind==="text" ? "text" : "reference";
-    const label=l.kind==="image" ? "사진 "+(++image) : l.kind==="sticker" ? "스티커 "+(++sticker) : l.value;
+    const original=i===target && l.kind==="image";
+    const type=original ? "original" : l.kind==="text" ? "text" : "reference";
+    const label=l.kind==="image" ? (l.source==="naver"?"네이버 사진 ":"사진 ")+(++image)
+      : l.kind==="sticker" ? "스티커 "+(++sticker) : l.value;
     photos.push({id:"l"+i, type, label:original?"원본":label, src:l.value});
   });
   return [...uploads.map((src,i)=>({id:"u"+i, type:"reference" as const, label:"첨부 "+(i+1), src})),...photos];

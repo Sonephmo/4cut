@@ -242,7 +242,7 @@ export function Editor({onBack}:{onBack:()=>void}) {
   }
   async function generate(prompt:string, references:string[]) {
     const one=aiMode==="image";
-    if(!ai || (one && (chosen?.kind!=="image" || chosen.source==="naver")))return;
+    if(!ai || (one && chosen?.kind!=="image"))return;
     const foreground=layers.filter((l,i)=>keepAboveBackground(l,boxes[i]));
     const source=one ? await imageBlob(chosen.value) :
       await exportPNG({...design,layers:layers.filter(l=>!foreground.includes(l))},true);
@@ -318,9 +318,7 @@ export function Editor({onBack}:{onBack:()=>void}) {
           <button className="se-link" onClick={()=>setTab(1)}><FileImage/>편집할 이미지 추가하기</button>:
           <>
             {!image && <p className="ai-tip">사진 칸을 비워 두고 배경을 꾸며요. 참고할 사진만 문장에 넣어 주세요.</p>}
-            {image && chosen.source==="naver" ?
-              <p className="se-info">네이버에서 가져온 이미지는 이 기기에서만 편집해요.</p> :
-              ai ? <AIComposer key={image?"image"+selected:"frame"} layers={layers} target={image?selected:-1}
+            {ai ? <AIComposer key={image?"image"+selected:"frame"} layers={layers} target={image?selected:-1}
                 uploads={uploads} onUpload={added=>setUploads(prev=>[...prev,...added])}
                 generate={(prompt,refs)=>void work("AI가 시안을 만들고 있어요",()=>generate(prompt,refs))}/>
                 : <p className="se-info">{image?"문장으로 편집하는 기능은":"AI 프레임 디자인은"} 운영자가 외부 AI를 켜면 열려요.</p>}

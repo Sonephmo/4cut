@@ -36,9 +36,6 @@
 .ai-asset[data-used=true] {outline:2px solid #254eff;outline-offset:1px}
 .ai-asset b {position:absolute;right:0;bottom:0;padding:2px 6px;border-radius:9px 0 0;background:#254eff;color:white;font-size:12px;line-height:16px}
 .ai-asset small {position:absolute;bottom:0;inset-inline:0;display:flex;gap:1px;align-items:center;justify-content:center;color:#fff;line-height:19px;font-size:11px;background:#141c38bf}
-.ai-asset small svg {height:11px;width:11px}
-.ai-items [data-kind=local] {cursor:default}
-.ai-items [data-kind=local] img {opacity:.6}
 .ai-items [data-kind=text] {flex-direction:column;gap:3px;padding:4px;font-size:12px}
 .ai-asset span {width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ai-shelf>.ai-prev,.ai-shelf>.ai-next {position:absolute;top:50%;transform:translateY(-50%);background:white;min-height:34px;width:34px;border-radius:50%;box-shadow:0 1px 8px #19274f38}

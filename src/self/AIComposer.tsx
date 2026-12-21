@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useRef, useState, type PointerEvent} from "react";
-import {ChevronLeft, ChevronRight, ImagePlus, LockKeyhole, Sparkles, Type} from "lucide-react";
+import {ChevronLeft, ChevronRight, ImagePlus, Sparkles, Type} from "lucide-react";
 import { normalized, stickers, type Layer } from "./art";
 import { describePrompt, promptAssets, promptLimit, referenceLimit, type PromptAsset } from "./prompt";
 import { backspaceChip, deleteChip, dropRange, insertPromptPart, readPrompt, setCaret } from "./promptEditor";
@@ -87,7 +87,6 @@ export function AIComposer({layers,target,uploads,onUpload,generate}:Props) {
   },[assets]);
 
   function insert(asset:PromptAsset,range=caret.current){
-    if(asset.type==="local") {setError("네이버 사진은 기기 안에서만 편집할 수 있어요.");return;}
     if(asset.type==="reference" && !draft.references.includes(asset.src) && draft.references.length>=referenceLimit){
       setError("참고 이미지는 최대 5장이에요. 문장에서 하나를 지우면 다른 사진을 넣을 수 있어요.");return;
     }
@@ -151,6 +150,8 @@ export function AIComposer({layers,target,uploads,onUpload,generate}:Props) {
     setError(warning);setLoading(false);
   }
   const amount=draft.references.length;
+  const includesSearch=layers.some((layer,i)=>layer.source==="naver" &&
+    (i===target || draft.references.includes(layer.value)));
   return <form className="ai-compose" onSubmit={event=>{
     event.preventDefault();
     const value=readPrompt(editor.current!,assets);
@@ -172,14 +173,13 @@ export function AIComposer({layers,target,uploads,onUpload,generate}:Props) {
         {items.map((asset,position)=>{
           const index=asset.type==="reference" ? draft.references.indexOf(asset.src) : -1;
           return <button type="button" key={asset.id} className="ai-asset" data-kind={asset.type}
-            data-used={index>=0} aria-label={asset.label+(asset.type==="local"?" 기기 전용":" 삽입")}
+            data-used={index>=0} aria-label={asset.label+" 삽입"}
             onContextMenu={e=>e.preventDefault()} onPointerDown={e=>start(e,asset)}
             onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}
             onClick={e=>{if(e.detail===0)insert(asset);}}>
             {asset.type==="text"? <><Type/><span>{asset.label}</span></>:<img alt="" src={asset.src} draggable={false}
               loading={position<6?"eager":"lazy"} decoding="async"
               onLoad={event=>event.currentTarget.classList.add("ai-loaded")}/>}
-            {asset.type==="local" && <small><LockKeyhole/>기기 전용</small>}
             {asset.type==="original" && <small>원본</small>}
             {index>=0 && <b>{index+1}</b>}
           </button>;
@@ -208,6 +208,7 @@ export function AIComposer({layers,target,uploads,onUpload,generate}:Props) {
     {(error || draft.error) && <div className="ai-error" role="alert">{error || draft.error}</div>}
     <p className="ai-transfer" id="ai-transfer">
       시안을 만들면 {image?"원본 사진":"프레임과 사진 칸 위치"}{amount?", 참고 이미지 "+amount+"장":""}, 요청 문장을 fal.ai와 Google에 보내요.
+      {includesSearch && " 네이버에서 가져온 사진이 포함돼요."}
     </p>
     <button type="submit" className="se-primary" aria-describedby="ai-transfer" disabled={!draft.ready || loading}><Sparkles/>시안 만들기</button>
     {ghost && <div className="ai-ghost" style={{left:ghost.x,top:ghost.y}} aria-hidden="true">
