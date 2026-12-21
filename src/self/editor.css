@@ -90,8 +90,6 @@
 .se textarea {resize:vertical;min-height:106px;margin-block:12px}
 .se-panel p,.se-modal p {margin:14px 0;color:#5b6780;font-size:15px;line-height:1.58;overflow-wrap:anywhere}
 .se-info {background:#f4f6fb;border-radius:12px;padding:16px}
-.se-consent {display:flex;gap:10px;font-size:14px;margin:15px 0;line-height:1.6}
-.se-consent input {width:22px;height:22px;flex:none}
 .se-panel>.se-primary,.se-modal .se-primary {width:100%}
 .se-modal {border:0;border-radius:24px;padding:26px;width:min(440px,92vw);max-height:92dvh;color:inherit;box-shadow:0 18px 70px #14274824}
 .se-modal::backdrop {background:#101d3c77;backdrop-filter:blur(4px)}

@@ -61,8 +61,7 @@
 .ai-foot span:not(:first-child) {white-space:nowrap}
 .ai-foot span:nth-child(2) {color:#2452ed;font-weight:750}
 .ai-error {margin:10px 2px;color:#b22e49;font-size:14px;line-height:1.5}
-.ai-compose .se-consent {margin:13px 1px;align-items:center;line-height:1.5;color:#42516a;cursor:pointer}
-.ai-compose .se-consent input {accent-color:#214afa}
+.ai-compose .ai-transfer {margin:12px 2px;line-height:1.48;font-size:13px;color:#576583;word-break:keep-all}
 .ai-compose .se-primary {width:100%}
 .ai-compose .se-primary:disabled {opacity:1;background:#e7edfa;color:#7789af}
 .ai-ghost {position:fixed;transform:translate(-50%,calc(-100% - 12px)) rotate(-5deg);pointer-events:none;
@@ -81,7 +80,7 @@
 }
 @media (max-width:480px) {
   .se-ai .se-panel {padding-inline:16px}
-  .ai-compose .se-consent {font-size:13px;margin-block:10px}
+  .ai-compose .ai-transfer {margin-block:10px}
   .ai-tools {gap:13px}
   .ai-tools button {font-size:14px}
   .ai-tools .ai-upload {font-size:13px}

@@ -3,10 +3,10 @@ import ReactDOM from "react-dom/client";
 import { App } from "./App";
 import "pretendard/dist/web/variable/pretendardvariable.css";
 import "./styles.css";
-import { initializeLocalKiosk, isLocalKiosk } from "./lib/localKiosk";
+import { initializeLocalKiosk, isLocalKiosk, isPublicBooth } from "./lib/localKiosk";
 
 async function mount() {
-  if (/^\/self(?:\/|$)/.test(location.pathname)) {
+  if (!isPublicBooth && /^\/self(?:\/|$)/.test(location.pathname)) {
     const external = import.meta.env.VITE_SELF_STUDIO_URL;
     if (!isLocalKiosk && external && new URL(external).protocol === "https:" && new URL(external).origin !== location.origin) {
       location.replace(new URL(location.pathname, external));

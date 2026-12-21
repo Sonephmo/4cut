@@ -1,4 +1,5 @@
 export const isLocalKiosk = import.meta.env.MODE === "kiosk";
+export const isPublicBooth = import.meta.env.MODE === "booth";
 // Loaded before React mounts, and always empty in the public web build.
 export let localPrintSamples: Readonly<Record<string, string>> = {};
 

@@ -12,14 +12,14 @@ for (const file of readdirSync(segment).filter(name => name.startsWith("selfie_s
 copyFileSync("node_modules/typescript/LICENSE.txt", "public/segment/Apache-2.0.txt");
 
 export default defineConfig(({ mode }) => ({
-  ...(mode === "kiosk" ? { define: {
+  ...(mode === "kiosk" || mode === "booth" ? { define: {
     "import.meta.env.VITE_OPERATOR_PIN": JSON.stringify(""),
     "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(""),
     "import.meta.env.VITE_SUPABASE_ANON_KEY": JSON.stringify(""),
   } } : {}),
   plugins: [
     react(),
-    ...(mode === "kiosk" ? [] : [VitePWA({
+    ...(mode === "kiosk" || mode === "booth" ? [] : [VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["icon-192.svg", "icon-512.svg"],
       manifest: {

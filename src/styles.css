@@ -250,6 +250,17 @@ h1, h2, strong { font-weight: 830; letter-spacing: -.055em; line-height: 1.22; }
 .capture-status svg { width: .8em; height: .8em; }
 .ai-result { width: 100%; height: 100%; }
 .status { overflow-wrap: anywhere; }
+.booth-result {
+  min-height: 0;
+  max-height: 70%;
+  max-width: 92%;
+  object-fit: contain;
+  filter: drop-shadow(0 .4em 1em #1c33531c);
+}
+.booth-save { display: flex; gap: var(--space); }
+.booth-save > * { min-width: min(10em, 40vw); padding-inline: .85em; }
+.booth-save a { display: grid; place-items: center; text-decoration: none; }
+.booth-save a:hover { background: #164eda; }
 .status-icon, .spinner { display: grid; place-items: center; width: 5em; aspect-ratio: 1; border-radius: 50%; }
 .status-icon { background: var(--blue); color: #fff; }
 .status-icon svg { width: 52%; height: 52%; }

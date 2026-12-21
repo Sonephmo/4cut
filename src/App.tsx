@@ -14,7 +14,7 @@ import { transformAnimalCrossingImage } from "./lib/acImageTransform";
 import { hasWebAiKey, setWebAiKey } from "./lib/falClient";
 import { startAudioCountdown } from "./lib/audioCountdown";
 import { getSupabase, getSavedSupabaseConfig, saveSupabaseConfig } from "./lib/supabaseClient";
-import { isLocalKiosk, connectLocalCamera, captureLocalOriginal, printLocalImage, getLocalHealth, type LocalHealth } from "./lib/localKiosk";
+import { isLocalKiosk, isPublicBooth, connectLocalCamera, captureLocalOriginal, printLocalImage, getLocalHealth, type LocalHealth } from "./lib/localKiosk";
 import type { AppStep, ChiikawaStyle, JobSnapshot, Session, Shot, StickerPlacement } from "./shared/types";
 
 const SHOT_TOTAL = 6;
@@ -46,6 +46,7 @@ export function App() {
   const [step, setStep] = useState<AppStep>("MAIN");
   const [frameId, setFrameId] = useState("basic_001");
   const [selfFrameUrl, setSelfFrameUrl] = useState<string | null>(null);
+  const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [chiikawaStyle, setChiikawaStyle] = useState<ChiikawaStyle>("human");
   const [copies, setCopies] = useState(1);
   const [designColor, setDesignColor] = useState("");
@@ -134,6 +135,10 @@ export function App() {
     if (selfFrameUrl?.startsWith("blob:")) URL.revokeObjectURL(selfFrameUrl);
   }, [selfFrameUrl]);
 
+  useEffect(() => () => {
+    if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+  }, [downloadUrl]);
+
   useEffect(() => {
     if (countdownSoundRef.current) countdownSoundRef.current.muted = muted;
     if (shutterSoundRef.current) shutterSoundRef.current.muted = muted;
@@ -175,6 +180,7 @@ export function App() {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           width: { ideal: 1280 },
+          ...(isPublicBooth ? { facingMode: { ideal: "user" } } : {}),
           height: { ideal: 720 }
         },
         audio: false
@@ -187,7 +193,9 @@ export function App() {
       }
       return true;
     } catch (error) {
-      setCameraError("카메라 연결에 실패했습니다. 장치를 확인해주세요.");
+      setCameraError(isPublicBooth
+        ? "브라우저에서 카메라 사용을 허용하고 다시 시도해 주세요."
+        : "카메라 연결에 실패했습니다. 장치를 확인해주세요.");
       return false;
     }
   };
@@ -324,8 +332,9 @@ export function App() {
   };
 
   const chooseMode = (id: string) => {
+    if (isPublicBooth && isAiFrame(id)) return;
     setFrameId(id);
-    setStep(initialStep(id));
+    setStep(initialStep(id, isPublicBooth));
   };
 
   const previousQuantity = () => {
@@ -385,9 +394,9 @@ export function App() {
     const effectiveFrameId = overrideFrameId ?? frameId;
     const allStickers = activeSticker ? [...committedStickers, activeSticker] : committedStickers;
 
-    const supabase = isLocalKiosk ? null : getSupabase();
+    const supabase = isLocalKiosk || isPublicBooth ? null : getSupabase();
 
-    if (isLocalKiosk || supabase) {
+    if (isLocalKiosk || isPublicBooth || supabase) {
       const urls = selectedShots.map((s) => s.previewUrl).filter((u): u is string => !!u);
 
       if (urls.length !== SELECT_TOTAL) {
@@ -401,8 +410,8 @@ export function App() {
         setStep("PRINTING");
         return;
       }
-      if (isLocalKiosk && printSubmittingRef.current) return;
-      if (isLocalKiosk) printSubmittingRef.current = true;
+      if (printSubmittingRef.current) return;
+      printSubmittingRef.current = true;
       try {
         setStep("LOADING");
         setLoadingText("사진을 합성하고 있어요…");
@@ -414,6 +423,12 @@ export function App() {
             ? await composeBioPrint(urls, effectiveFrameId as "bh_bio_black" | "bh_bio_pink")
             : await composeFinalImageBlob(urls, effectiveFrameId, allStickers);
 
+        if (isPublicBooth) {
+          setDownloadUrl(URL.createObjectURL(blob));
+          setJob(null);
+          setStep("END");
+          return;
+        }
         if (isLocalKiosk) {
           await printLocalImage(session.uuid, copies, blob);
           setPrintJobFilePath(null);
@@ -640,6 +655,7 @@ export function App() {
     setStep("MAIN");
     setFrameId("basic_001");
     setSelfFrameUrl(null);
+    setDownloadUrl(null);
     setChiikawaStyle("human");
     setSession(null);
     setCopies(1);
@@ -665,7 +681,8 @@ export function App() {
     const busy = connecting || step === "SHOOTING" || step === "AC_SHOOTING" ||
       step === "LOADING" || step === "AC_TRANSFORMING" || step === "PRINTING";
     if (busy) {
-      const message = step === "PRINTING" || step === "LOADING"
+      const message = isPublicBooth ? "홈으로 이동하면 촬영한 사진이 사라져요. 이동할까요?"
+        : step === "PRINTING" || step === "LOADING"
         ? "홈으로 이동할까요? 이미 접수된 인쇄는 계속 진행될 수 있습니다."
         : "진행 중인 촬영·변환을 종료하고 홈으로 이동할까요?";
       if (!window.confirm(message)) return;
@@ -794,6 +811,7 @@ export function App() {
   }, [step]);
 
   useEffect(() => {
+    if (isPublicBooth) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey && event.altKey && event.key.toLowerCase() === "o") {
         event.preventDefault();
@@ -1054,6 +1072,8 @@ export function App() {
   const choosing = step === "FRAME_CONFIRM" || step === "CHIIKAWA_STYLE_SELECT";
   const failed = step === "PRINTING" && job?.status === "FAILED_PRINT";
   const guideStep = ai ? "AC_CAMERA_GUIDE" : "CAMERA_GUIDE";
+  const afterFrame = () => setStep(isPublicBooth ? guideStep : "QUANTITY");
+  const finishLabel = isPublicBooth ? "사진 완성하기" : "인쇄하기";
   const testMode = isLocalKiosk && !!localHealth?.skipPrint;
   const showingShot = shootingPhase === "gap" && !!lastCapturedUrl;
   const slotIndex = selfSlot(Math.max(0, currentShot - 1));
@@ -1082,7 +1102,7 @@ export function App() {
             {testMode && step === "MAIN" && <span className="test-flag">테스트 · 인쇄 꺼짐</span>}
             {step !== "MAIN" && <button onClick={goHome} aria-label="홈으로"><Icon name="home"/></button>}
             {step === "MAIN" && <button aria-label={muted ? "소리 켜기" : "소리 끄기"} onClick={() => setMuted(v => !v)}><Icon name={muted ? "mute" : "sound"}/></button>}
-            {(step === "MAIN" || isLocalKiosk || failed) &&
+            {!isPublicBooth && (step === "MAIN" || isLocalKiosk || failed) &&
               <button aria-label="운영자 설정" onClick={() => void openOperatorPanel()}><Icon name="gear"/></button>}
           </div>
         </header>
@@ -1096,7 +1116,7 @@ export function App() {
           <div className="stage-body" key={step}>
             {step === "SELF_LOOKUP" && <SelfLookup onBack={resetFlow} onSelect={imageUrl => {
               setSelfFrameUrl(imageUrl);
-              setStep("QUANTITY");
+              afterFrame();
             }}/>}
             {choosing && <FrameChoices frameId={frameId} style={chiikawaStyle}
               onChange={id => isChiikawa ? setChiikawaStyle(id as ChiikawaStyle) : setFrameId(id)}/>}
@@ -1120,6 +1140,7 @@ export function App() {
                 <p>카메라를 보고 포즈를 잡아주세요.<br/>한 컷마다 {COUNTDOWN_SECONDS}초를 센 뒤 자동으로 찍어요.</p>
                 <p>{selfFrame ? "1번부터 4번 칸까지 순서대로 두 번 찍고, 칸마다 한 장씩 골라주세요."
                   : ai ? "고른 한 장은 AI 변환을 위해 외부 서비스로 전송돼요." : "촬영이 끝나면 마음에 드는 4장을 골라주세요."}</p>
+                {isPublicBooth && <p>촬영한 사진은 이 기기에서만 처리해요. 완성한 네 컷은 PNG로 저장할 수 있어요.</p>}
                 {cameraError && <p role="alert" className="errorText">{cameraError}</p>}
               </div>
             </div>}
@@ -1153,7 +1174,19 @@ export function App() {
             {step === "AC_RESULT" && transformedImageUrl && <AiPreview imageUrl={transformedImageUrl} chiikawa={isChiikawa}/>}
             {(step === "LOADING" || step === "AC_TRANSFORMING" || step === "PRINTING" || step === "END") &&
               <section className="status" role="status">
-                {failed ? <>
+                {isPublicBooth && failed ? <>
+                  <h1>사진을 완성하지 못했어요</h1>
+                  <p>고른 사진은 그대로 있어요. 사진을 확인한 후 다시 시도해 주세요.</p>
+                  <button className="primary" onClick={() => setStep(frameId === HAESOL_ID ? "DESIGN" : "SELECT")}>돌아가기</button>
+                </> : isPublicBooth && downloadUrl && step === "END" ? <>
+                  <h1>네 컷이 완성됐어요</h1>
+                  <img className="booth-result" src={downloadUrl} alt="완성된 해솔네컷"/>
+                  <p>처음으로 돌아가면 사진이 사라져요. 먼저 저장해 주세요.</p>
+                  <div className="booth-save">
+                    <button className="secondary" onClick={resetFlow}>처음으로</button>
+                    <a className="primary" download={`해솔네컷-${session?.uuid.slice(0, 8)}.png`} href={downloadUrl}>사진 저장</a>
+                  </div>
+                </> : failed ? <>
                   <strong className="status-icon failure">!</strong>
                   <h1>인쇄를 확인해 주세요</h1>
                   <p className="errorText">{job?.errorMessage === "SUPABASE_NOT_CONFIGURED"
@@ -1174,19 +1207,19 @@ export function App() {
               </section>}
           </div>
 
-          {choosing && actions(resetFlow, () => setStep("QUANTITY"), "다음", frameId === "basic_001" || frameId === "bh_bio")}
+          {choosing && actions(resetFlow, afterFrame, "다음", frameId === "basic_001" || frameId === "bh_bio")}
           {step === "QUANTITY" && actions(previousQuantity, () => setStep(guideStep))}
-          {guiding && actions(() => { setCameraError(null); setStep("QUANTITY"); }, startShooting, connecting ? "연결 중…" : "촬영 시작")}
+          {guiding && actions(() => { setCameraError(null); if (isPublicBooth) previousQuantity(); else setStep("QUANTITY"); }, startShooting, connecting ? "연결 중…" : "촬영 시작")}
           {selecting && actions(() => { setAcTransformError(null); setStep(guideStep); },
             () => ai ? void runAcTransform() : frameId === HAESOL_ID ? setStep("DESIGN") : void startJob(),
-            ai ? "AI 변환하기" : frameId === HAESOL_ID ? "꾸미기" : "인쇄하기", selectedCount !== selectTotal, "다시 촬영")}
+            ai ? "AI 변환하기" : frameId === HAESOL_ID ? "꾸미기" : finishLabel, selectedCount !== selectTotal, "다시 촬영")}
           {step === "DESIGN" && actions(() => setStep("SELECT"), () => void startJob(designColor),
-            "인쇄하기", !designColor || (!activeSticker && !committedStickers.length))}
+            finishLabel, !designColor || (!activeSticker && !committedStickers.length))}
           {step === "AC_RESULT" && actions(() => setStep("AC_SELECT"), startAcPrintJob, "인쇄하기", false, "사진 선택")}
         </>}
       </main>
       {testMode && step !== "MAIN" && <div className="test-notice">테스트 모드 · 실제 인쇄하지 않습니다</div>}
-      {operatorOpen && (
+      {!isPublicBooth && operatorOpen && (
         <section className="overlay" role="dialog" aria-modal="true" aria-label="운영자 패널" onKeyDown={event => { if (event.key === "Escape") closeOperatorPanel(); }}>
           <div className="overlayCard">
             <h3>운영자 패널</h3>

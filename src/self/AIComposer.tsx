@@ -23,7 +23,6 @@ export function AIComposer({layers,target,uploads,onUpload,generate}:Props) {
   const gesture=useRef<Drag|null>(null);
   const [ghost,setGhost]=useState<{x:number;y:number;asset:PromptAsset;over:boolean}|null>(null);
   const [draft,setDraft]=useState(()=>describePrompt([]));
-  const [consent,setConsent]=useState(false);
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(false);
   const [library,setLibrary]=useState(false);
@@ -65,7 +64,7 @@ export function AIComposer({layers,target,uploads,onUpload,generate}:Props) {
 
   function sync(){
     const next=readPrompt(editor.current!,assets);
-    setDraft(next);setConsent(false);setError("");
+    setDraft(next);setError("");
   }
   useEffect(()=>{
     const input=editor.current!;
@@ -155,8 +154,7 @@ export function AIComposer({layers,target,uploads,onUpload,generate}:Props) {
   return <form className="ai-compose" onSubmit={event=>{
     event.preventDefault();
     const value=readPrompt(editor.current!,assets);
-    if(!value.ready || !consent || loading)return;
-    setConsent(false);
+    if(!value.ready || loading)return;
     generate(value.text,value.references);
   }}>
     <div className="ai-tools">
@@ -208,10 +206,10 @@ export function AIComposer({layers,target,uploads,onUpload,generate}:Props) {
       </div>
     </div>
     {(error || draft.error) && <div className="ai-error" role="alert">{error || draft.error}</div>}
-    <label className="se-consent"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>
-      <span>{image?"원본 사진":"프레임과 사진 칸 위치"}{amount?", 참고 이미지 "+amount+"장":""}, 요청 문장을 fal.ai와 Google에 보내는 데 동의해요.</span>
-    </label>
-    <button className="se-primary" disabled={!consent || !draft.ready || loading}><Sparkles/>시안 만들기</button>
+    <p className="ai-transfer" id="ai-transfer">
+      시안을 만들면 {image?"원본 사진":"프레임과 사진 칸 위치"}{amount?", 참고 이미지 "+amount+"장":""}, 요청 문장을 fal.ai와 Google에 보내요.
+    </p>
+    <button type="submit" className="se-primary" aria-describedby="ai-transfer" disabled={!draft.ready || loading}><Sparkles/>시안 만들기</button>
     {ghost && <div className="ai-ghost" style={{left:ghost.x,top:ghost.y}} aria-hidden="true">
       {ghost.asset.type==="text"?<Type/>:<img src={ghost.asset.src} alt=""/>}
     </div>}

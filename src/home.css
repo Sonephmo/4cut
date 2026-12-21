@@ -107,8 +107,8 @@
 }
 button.showcase img, .print-pair, .character-pair, .mix, .self-print-art { transition: scale .38s cubic-bezier(.2,.77,.23,1); }
 @media (hover: hover) {
-  button.showcase:hover { transform: translateY(-2px); box-shadow: 0 .72vmin 2.25vmin #181c3717; }
-  .showcase:hover :is(.cover-collage > img,.print-pair,.mix,.character-pair,.self-print-art) { scale: 1.045; }
+  button.showcase:enabled:hover { transform: translateY(-2px); box-shadow: 0 .72vmin 2.25vmin #181c3717; }
+  .showcase:enabled:hover :is(.cover-collage > img,.print-pair,.mix,.character-pair,.self-print-art) { scale: 1.045; }
 }
 
 /* The cover pairs both print colors with the two school mascots. */

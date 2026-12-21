@@ -31,12 +31,12 @@ export function isAiFrame(id: string) {
 }
 
 // Only frames with an actual option screen may return to it.
-export function initialStep(id: string): AppStep {
+export function initialStep(id: string, skipQuantity = false): AppStep {
   const theme = modeFor(id).theme;
   if (theme === "basic" || theme === "bio") return "FRAME_CONFIRM";
   if (theme === "chiikawa") return "CHIIKAWA_STYLE_SELECT";
   if (theme === "self") return "SELF_LOOKUP";
-  return "QUANTITY";
+  return skipQuantity ? "CAMERA_GUIDE" : "QUANTITY";
 }
 
 export function previousFromQuantity(id: string): AppStep {

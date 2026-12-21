@@ -12,7 +12,7 @@ import { FrameStore } from '../self-frames.mjs';
 
 const password = 'test-board-only';
 const key = 'test-generator-only';
-const consent = { 'x-self-consent': 'yes', 'x-self-prompt': encodeURIComponent('  파란 하늘  ') };
+const aiHeaders = { 'x-self-prompt': encodeURIComponent('  파란 하늘  ') };
 const png = PNG.sync.write({ width: 1, height: 1, data: Buffer.from([0, 0, 255, 255]) });
 const clear = JSON.stringify({ password, confirm: 'CLEAR_SELF_FRAMES' });
 
@@ -137,7 +137,7 @@ test('invalid requests are rejected before storage, and a linked kiosk cannot cr
   assert.equal((await linked.post('clear', clear)).status, 503);
 });
 
-test('AI checks consent and prompt before reserving cloud quota and generating a four-window mask', async t => {
+test('AI checks request intent and prompt before reserving cloud quota and generating a four-window mask', async t => {
   const reservations = [];
   const { post, calls } = await serve(t, {
     cloud: true, key, dailyLimit: '1',
@@ -146,11 +146,11 @@ test('AI checks consent and prompt before reserving cloud quota and generating a
       if (reservations.length > limit) throw new Error('SELF_AI_LIMIT');
     },
   });
-  assert.equal((await post('ai&kind=frame', png, { ...consent, 'x-self-consent': '' })).status, 400);
-  assert.equal((await post('ai&kind=frame', png, { ...consent, 'x-self-prompt': 'a'.repeat(401) })).status, 400);
-  assert.equal((await post('ai&kind=other', png, consent)).status, 400);
+  assert.equal((await post('ai&kind=frame', png, { ...aiHeaders, 'x-self-request': '' })).status, 403);
+  assert.equal((await post('ai&kind=frame', png, { ...aiHeaders, 'x-self-prompt': 'a'.repeat(401) })).status, 400);
+  assert.equal((await post('ai&kind=other', png, aiHeaders)).status, 400);
   assert.equal(reservations.length, 0);
-  const image = await checkPng(await post('ai&kind=frame', png, consent));
+  const image = await checkPng(await post('ai&kind=frame', png, aiHeaders));
   assert.equal(image.width, 1);
   assert.match(reservations[0].day, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(reservations[0].limit, 1);
@@ -166,18 +166,18 @@ test('AI checks consent and prompt before reserving cloud quota and generating a
       assert.equal(pixel(x - 1, y), 255);
     }
   }
-  assert.equal((await post('ai&kind=image', png, consent)).status, 429);
+  assert.equal((await post('ai&kind=image', png, aiHeaders)).status, 429);
   assert.equal(calls.length, 1);
 });
 
 test('AI accepts ordered PNG references for images and frames with one quota charge per edit', async t => {
   const { post, calls } = await serve(t, { cloud: true, key, dailyLimit: 2 });
   const prompt = '[원본]에 [참고 2] 색과 [참고 1] 모양을 쓰고 [참고 2]도 넣어 줘';
-  const headers = { ...consent, 'content-type': 'application/octet-stream', 'x-self-prompt': encodeURIComponent(prompt) };
+  const headers = { ...aiHeaders, 'content-type': 'application/octet-stream', 'x-self-prompt': encodeURIComponent(prompt) };
   const red = PNG.sync.write({ width: 1, height: 1, data: Buffer.from([255, 0, 0, 255]) });
   const body = packImages(png, red, png);
   assert.equal((await post('save', body, headers)).status, 415);
-  assert.equal((await post('ai&kind=image', body, { ...headers, 'x-self-consent': '' })).status, 400);
+  assert.equal((await post('ai&kind=image', body, { ...headers, 'x-self-prompt': '   ' })).status, 400);
   await checkPng(await post('ai&kind=image', body, headers));
   assert.deepEqual(calls[0], { kind: 'image', image: png, mask: undefined, key, prompt, references: [red, png] });
 
@@ -191,7 +191,7 @@ test('AI accepts ordered PNG references for images and frames with one quota cha
 test('malformed, excessive or oversized PNG packages are rejected before quota reservation', async t => {
   let reservations = 0;
   const { post, calls } = await serve(t, { cloud: true, key, dailyLimit: 1, reserve: () => reservations++ });
-  const headers = { ...consent, 'content-type': 'application/octet-stream' };
+  const headers = { ...aiHeaders, 'content-type': 'application/octet-stream' };
   const valid = packImages(png, png);
   const tooWide = PNG.sync.write({ width: 1025, height: 1, data: Buffer.alloc(1025 * 4) });
   for (const body of [
@@ -207,14 +207,14 @@ test('malformed, excessive or oversized PNG packages are rejected before quota r
   assert.equal(calls.length, 0);
 });
 
-test('unlimited skips only daily reservations and still requires consent and rate limits', async t => {
+test('unlimited skips only daily reservations and still requires a prompt and enforces rate limits', async t => {
   const { request, post, calls } = await serve(t, {
     cloud:true, key, dailyLimit:'unlimited', reserve:async()=>assert.fail('Unexpected daily reservation'),
   });
   assert.equal((await (await request('config')).json()).ai, true);
   assert.equal((await post('ai&kind=image', png)).status, 400);
-  for (let i=0; i<10; i++) await checkPng(await post('ai&kind=image', png, consent));
-  assert.equal((await post('ai&kind=image', png, consent)).status, 429);
+  for (let i=0; i<10; i++) await checkPng(await post('ai&kind=image', png, aiHeaders));
+  assert.equal((await post('ai&kind=image', png, aiHeaders)).status, 429);
   assert.equal(calls.length, 10);
 });
 
@@ -223,21 +223,21 @@ test('missing key or malformed limit never enables unlimited use', async t => {
     {key,dailyLimit:'-1'}, {key,dailyLimit:'Infinity'}, {key:' ',dailyLimit:'unlimited'}]) {
     const { request, post, calls } = await serve(t,options);
     assert.equal((await (await request('config')).json()).ai, false);
-    assert.equal((await post('ai&kind=image',png,consent)).status,503);
+    assert.equal((await post('ai&kind=image',png,aiHeaders)).status,503);
     assert.equal(calls.length,0);
   }
 });
 
 test('local AI is opt-in, honors its daily limit and hides provider details on failure', async t => {
   const off = await serve(t, { key });
-  assert.equal((await off.post('ai&kind=image', png, consent)).status, 503);
+  assert.equal((await off.post('ai&kind=image', png, aiHeaders)).status, 503);
   const local = await serve(t, { key, dailyLimit: 1 });
-  await checkPng(await local.post('ai&kind=image', png, consent));
+  await checkPng(await local.post('ai&kind=image', png, aiHeaders));
   assert.equal(local.calls[0].mask, undefined);
-  assert.equal((await local.post('ai&kind=image', png, consent)).status, 429);
+  assert.equal((await local.post('ai&kind=image', png, aiHeaders)).status, 429);
   assert.equal(local.calls.length, 1);
   const error = await serve(t, { key, dailyLimit: 1, generate: async () => { throw new Error('private upstream details'); } });
-  const failure = await error.post('ai&kind=image', png, consent);
+  const failure = await error.post('ai&kind=image', png, aiHeaders);
   assert.equal(failure.status, 503);
   assert.doesNotMatch(await failure.text(), /private upstream details/);
 });

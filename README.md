@@ -1,5 +1,7 @@
 # 해솔네컷 1.0
 
+[웹에서 촬영하기](https://haesol-4cut.vercel.app/) · [셀프 프레임 만들기](https://haesol-self.vercel.app/self/design) · [공개 게시판](https://haesol-self.vercel.app/self/board)
+
 차의과학대학교 포토부스입니다. 세로 키오스크와 태블릿을 우선으로 설계했고 가로 화면에서도 촬영과 편집을 할 수 있습니다. [인생네컷 UX 디자인](https://ditoday.com/project/인생네컷-ux-디자인/)의 태블릿 화면을 참고해 차병헌 ♥ 비오를 메인에 배치하고 각 카드에 인화 예시를 넣었습니다.
 
 | 프레임 | 촬영과 선택 | 옵션 |
@@ -60,7 +62,13 @@ Windows 11 x64, Sony α7 IV, Canon SELPHY CP1500 조합을 기준으로 합니�
 
 AI 프레임은 선택한 사진을 외부 fal 서비스에 전송합니다. 인터넷과 유효한 키가 필요합니다. 환경변수 `FAL_KEY`를 설정하거나 `local-kiosk/config.example.json`을 `local-kiosk/config.json`으로 복사해 키를 입력하세요. 원본과 결과는 `local-kiosk/data`에 저장합니다. 이 폴더와 설정 파일, PIN은 공유하지 마세요.
 
-## 웹 버전
+## 웹에서 촬영하고 저장하기
+
+[해솔네컷 1.0](https://haesol-4cut.vercel.app/)에서 프레임을 선택하고 브라우저 카메라 사용을 허용합니다. **셀프 프레임**에서는 현장 키오스크와 같은 게시판을 검색할 수 있습니다. 촬영 후 사진을 고르고 **사진 완성하기 → 사진 저장**을 누르면 이 기기에 PNG 파일을 내려받습니다. 촬영한 사진은 기기에서 합성하며 처음으로 돌아가면 다시 저장할 수 없습니다. 차대의숲과 차의카와의 AI 변환 및 종이 인쇄는 현장에서 이용하세요.
+
+Git으로 내려받은 프로젝트에서 `npm ci` 후 `npm run build:booth`를 실행하면 `release/web-booth`에 공개용 사이트가 생깁니다. 이 폴더에서 연결된 Vercel 프로젝트 이름이 `haesol-4cut`인지 확인하고 `npx vercel deploy --prod`로 배포합니다. 공개 빌드는 로컬 설정과 기기별 인화 예시를 제외하며 `/self/` 경로는 학생용 사이트로 연결합니다.
+
+## 별도 인쇄 서버를 쓰는 기존 웹 버전
 
 `npm run dev`로 개발 서버를 시작하고 `npm run build`로 웹 배포 파일을 만듭니다. 브라우저 카메라 권한이 필요합니다. 웹 인쇄는 [Supabase](supabase/README.md)와 [인쇄 앱](printer-app/README.md)을 사용합니다.
 

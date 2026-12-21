@@ -19,6 +19,17 @@ test("the self frame is selectable but recommendations only include ready-made f
     assert.throws(() => flow.initialStep(retired));
 });
 
+test("the public booth skips print quantity and keeps frame-specific back navigation", () => {
+  assert.equal(flow.initialStep(flow.HAESOL_ID, true), "CAMERA_GUIDE");
+  assert.equal(flow.previousFromQuantity(flow.HAESOL_ID), "MAIN");
+  assert.equal(flow.initialStep(flow.SELF_FRAME_ID, true), "SELF_LOOKUP");
+  assert.equal(flow.previousFromQuantity(flow.SELF_FRAME_ID), "SELF_LOOKUP");
+  for (const id of ["bh_bio", "basic_001"]) {
+    assert.equal(flow.initialStep(id, true), "FRAME_CONFIRM");
+    assert.equal(flow.previousFromQuantity(id), "FRAME_CONFIRM");
+  }
+});
+
 test("the self frame always starts and returns to lookup, outside the AI and sticker flows", () => {
   assert.equal(flow.SELF_FRAME_ID, "self_frame");
   assert.equal(flow.modeFor("self_frame").title, "셀프 프레임");

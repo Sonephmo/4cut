@@ -179,8 +179,8 @@ export function createSelfApi({ store, password, hash = false, studioUrl = null,
         if (!ai) return send(503, '운영자가 AI 사용을 열면 이용할 수 있어요.');
         const kind = params.get('kind');
         const prompt = decodeURIComponent(headers['x-self-prompt'] || '').trim();
-        if (!['image','frame'].includes(kind) || !prompt || prompt.length > 400 || headers['x-self-consent'] !== 'yes')
-          return send(400, '요청 문장과 외부 전송 동의를 확인해 주세요.');
+        if (!['image','frame'].includes(kind) || !prompt || prompt.length > 400)
+          return send(400, '편집할 대상과 400자 이내의 요청 문장을 확인해 주세요.');
         const body = await read(request);
         const images = packed ? unpackSelfAIImages(body) : { image: body };
         if (!take('ai'+ip, 10, 60000)) return send(429, '1분 뒤 다시 시도해 주세요.');

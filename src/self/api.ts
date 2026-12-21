@@ -79,6 +79,6 @@ export async function editAI(kind:"image"|"frame", prompt:string, png:Blob, refe
   const body = references.length ? await referencePayload(kind, png, references) : png;
   return (await post("ai&kind=" + kind, body, {
     "Content-Type":references.length ? "application/octet-stream" : "image/png",
-    "X-Self-Consent":"yes", "X-Self-Prompt":encodeURIComponent(prompt)
+    "X-Self-Prompt":encodeURIComponent(prompt)
   })).blob();
 }

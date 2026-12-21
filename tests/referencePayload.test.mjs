@@ -40,14 +40,15 @@ async function unpack(body) {
   return parts;
 }
 
-test("plain edits still post the untouched PNG with consent", async t => {
+test("plain edits post the unchanged PNG only on an explicit studio request", async t => {
   const post = t.mock.method(globalThis, "fetch", async () => new Response("ok"));
   await editAI("image", "웃는 표정", source);
   const [url,{headers,body}] = post.mock.calls[0].arguments;
   assert.equal(url, "/api/self?action=ai&kind=image");
   assert.equal(body, source);
+  assert.equal(headers["X-Self-Request"], "1");
   assert.equal(headers["Content-Type"], "image/png");
-  assert.equal(headers["X-Self-Consent"], "yes");
+  assert.equal(headers["X-Self-Consent"], undefined);
   assert.equal(decodeURIComponent(headers["X-Self-Prompt"]), "웃는 표정");
 });
 
@@ -60,7 +61,7 @@ test("five references shrink to fit in prompt order after the unmodified frame",
   const [url,{headers,body}] = post.mock.calls[0].arguments;
   assert.equal(url, "/api/self?action=ai&kind=frame");
   assert.equal(headers["Content-Type"], "application/octet-stream");
-  assert.equal(headers["X-Self-Consent"], "yes");
+  assert.equal(headers["X-Self-Consent"], undefined);
   assert.equal(headers["X-Self-Request"], "1");
   assert.equal(decodeURIComponent(headers["X-Self-Prompt"]), prompt);
   const [frame,...refs] = await unpack(body);

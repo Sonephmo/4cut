@@ -4,6 +4,7 @@
   "private": true,
   "description": "해솔네컷 1.0 · 차의과학대학교 포토부스",
   "scripts": {
+    "build:booth": "tsc -p tsconfig.json && node scripts/build-booth.cjs",
     "build:self": "node scripts/build-ai.cjs --no-config && tsc -p tsconfig.json && node scripts/build-self.cjs",
     "pretest:local": "node scripts/build-ai.cjs --no-config",
     "build:local": "node scripts/build-ai.cjs && tsc -p tsconfig.json && vite build --mode kiosk",
