@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Camera, Check, Copy, Eye, FileImage, Grid2X2, ImagePlus, Layers3, LoaderCircle, Paintbrush, Plus, Redo2, Search, ScanFace, Sparkles, Sticker, Trash2, Type, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Camera, Check, Copy, Eye, FileImage, Grid2X2, ImagePlus, Images, Layers3, LoaderCircle, LockKeyhole, Paintbrush, Plus, Redo2, Search, ScanFace, Sparkles, Sticker, Trash2, Type, Undo2, X } from "lucide-react";
 import { Wordmark } from "../Booth";
 import { colors, draw, exportPNG, fonts, hit, imageBlob, initialDesign, keepAboveBackground, layer, load,
-  normalized, releaseArt, stickers, type Box, type Design, type Layer } from "./art";
+  layerOrder, moveLayer, normalized, releaseArt, stickers, type Box, type Design, type Layer, type LayerMove } from "./art";
 import { editAI, getStudioConfig, saveFrame, type SearchMode } from "./api";
 import { editPhoto, type PhotoEffect } from "./cutout";
 import { AIComposer } from "./AIComposer";
@@ -94,6 +94,9 @@ export function Editor({onBack}:{onBack:()=>void}) {
   const drag=useRef<{id:number;start:Design;index:number;x:number;y:number;changed:boolean}|null>(null);
   const coalesce=useRef({name:"",time:0});
   const {layers}=design;
+  const order=layerOrder(layers);
+  const topmost=order[order.length-1]===selected;
+  const bottommost=order[0]===selected;
   const chosen=layers[selected];
   const photos=<PhotoStrip layers={layers} selected={selected} pick={select}/>;
   const hasSearchImage=layers.some(l=>l.source==="naver");
@@ -110,7 +113,11 @@ export function Editor({onBack}:{onBack:()=>void}) {
     window.addEventListener("pagehide",save);
     return ()=>{clearTimeout(timer);window.removeEventListener("pagehide",save);};
   },[design,modal,hasSearchImage]);
-  useEffect(()=>{controls.current?.scrollTo(0,0);},[tab,selected]);
+  useEffect(()=>{
+    if(tab===5 && selected>=0) {
+      controls.current?.querySelector(".se-layers button[aria-pressed=true]")?.scrollIntoView({block:"nearest"});
+    } else controls.current?.scrollTo(0,0);
+  },[tab,selected,chosen?.zIndex]);
   useEffect(()=>{
     if (!error) return;
     const timer=setTimeout(()=>setError(""),6000);return ()=>clearTimeout(timer);
@@ -183,11 +190,9 @@ export function Editor({onBack}:{onBack:()=>void}) {
     if(added.length)insert(...added);
     if(failure)setError((files.length>1 ? (files.length-added.length)+"개를 추가하지 못했어요. ":"")+failure);
   }
-  function reorder(step:number) {
-    const next=[...layers];
-    next.splice(selected,1);
-    next.splice(selected+step,0,chosen);
-    update({...design,layers:next});select(selected+step);
+  function reorder(step:LayerMove) {
+    const next=moveLayer(layers,selected,step);
+    if(next!==layers)update({...design,layers:next});
   }
   function historyMove(back:boolean) {
     const stack=back?past:future;
@@ -200,8 +205,11 @@ export function Editor({onBack}:{onBack:()=>void}) {
     const rect=e.currentTarget.getBoundingClientRect();
     const x=(e.clientX-rect.left)*287/rect.width, y=(e.clientY-rect.top)*432/rect.height;
     if(e.type==="pointerdown" && !drag.current && e.button===0) {
-      let index=layers.length-1;
-      while(index>=0 && (!boxes[index] || !hit(layers[index],boxes[index],x,y))) index--;
+      let index=-1;
+      for(let n=order.length-1;n>=0;n--){
+        const i=order[n];
+        if(i!=="photos" && boxes[i] && hit(layers[i],boxes[i],x,y,i===selected)){index=i;break;}
+      }
       if(index<0){select(-1);setTab(0);return;}
       e.currentTarget.setPointerCapture(e.pointerId);
       activate(index);
@@ -328,10 +336,21 @@ export function Editor({onBack}:{onBack:()=>void}) {
     }
     return <>
       <h2>레이어</h2>
-      {!layers.length && <p>이미지나 글자, 스티커를 먼저 넣어 보세요.</p>}
-      <div className="se-layers">{layers.map((l,i)=>
-        <button key={i} aria-pressed={i===selected} onClick={()=>select(i)} onDoubleClick={()=>activate(i)}>
-          {l.kind==="text"?<Type/>:<img src={l.value} alt=""/>}<span>{label(l)}</span></button>).reverse()}</div>
+      <p className="se-layer-tip">촬영 사진 아래에 둔 요소는 사진 칸 밖에서만 보여요.</p>
+      <div className="se-layers">{order.slice().reverse().map(i=>{
+        if(i==="photos")return <div key="photos" className="se-plane se-shots">
+          <Images/><span>촬영 사진</span><small>4칸</small>
+        </div>;
+        const l=layers[i];
+        return <button key={i} aria-pressed={i===selected} onClick={()=>select(i)} onDoubleClick={()=>activate(i)}>
+          {l.kind==="text"?<Type/>:<img src={l.value} alt=""/>}<span>{label(l)}</span>
+        </button>;
+      })}
+        <div className="se-plane">
+          {design.artwork ? <img src={design.artwork} alt=""/> : <i style={{background:design.background}}/>}
+          <span>배경</span><small><LockKeyhole/>고정</small>
+        </div>
+      </div>
       {chosen && <button className="se-link" onClick={()=>activate(selected)}>선택한 요소 편집</button>}
     </>;
   }
@@ -351,9 +370,12 @@ export function Editor({onBack}:{onBack:()=>void}) {
     <section className="se-stage">
       <div className="se-paper"><Paper design={design} onBoxes={setBoxes} onTouch={touch}/>
         {chosen && boxes[selected] && <Selection item={chosen} box={boxes[selected]} change={adjust} remove={remove}
+          reorder={reorder} topmost={topmost} bottommost={bottommost}
           ai={chosen.kind==="image" ? openImageAI : undefined}/>}
       </div>
-      <p>{draftError ? "저장 공간이 부족해요. 이 창을 닫으면 작업이 사라져요." : hasSearchImage ? "검색한 사진은 새로고침하면 사라져요" : "사진 칸 위로도 장식을 옮길 수 있어요"}</p>
+      <p aria-live="polite">{draftError ? "저장 공간이 부족해요. 이 창을 닫으면 작업이 사라져요."
+        : (chosen?.zIndex ?? 1)<0 ? "사진 뒤에 있어요. 사진 칸 밖으로 옮기면 보여요."
+        : hasSearchImage ? "검색한 사진은 새로고침하면 사라져요" : "사진 칸 위로도 장식을 옮길 수 있어요"}</p>
     </section>
     <aside>
       <nav>{tabs.map(([name,Icon],i)=><button key={i} aria-pressed={tab===i}
@@ -368,8 +390,8 @@ export function Editor({onBack}:{onBack:()=>void}) {
         {chosen && tab!==4 && <div className="se-transform">
           <div className="se-heading"><h2>크기와 위치</h2>
             <div>
-              <button aria-label="뒤로 보내기" disabled={selected<=0} onClick={()=>reorder(-1)}><ArrowDown/></button>
-              <button aria-label="앞으로 가져오기" disabled={selected===layers.length-1} onClick={()=>reorder(1)}><ArrowUp/></button>
+              <button aria-label="뒤로 보내기" disabled={bottommost} onClick={()=>reorder(-1)}><ArrowDown/></button>
+              <button aria-label="앞으로 가져오기" disabled={topmost} onClick={()=>reorder(1)}><ArrowUp/></button>
               <button aria-label="복제" onClick={()=>insert({...chosen,x:Math.min(272,chosen.x+12),y:Math.min(420,chosen.y+12)})}><Copy/></button>
               <button aria-label="삭제" onClick={remove}><Trash2/></button>
             </div></div>

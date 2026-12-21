@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { FlipHorizontal2, RotateCw, RotateCwSquare, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, FlipHorizontal2, RotateCw, RotateCwSquare, Sparkles, Trash2 } from "lucide-react";
 import { BASIC_FRAME } from "../lib/composeCanvas";
-import type { Box, Layer } from "./art";
+import type { Box, Layer, LayerMove } from "./art";
 import "./selection.css";
 
 type Props = {
@@ -9,6 +9,9 @@ type Props = {
   box: Box;
   change: (patch: Partial<Layer>, group?: string) => void;
   remove: () => void;
+  reorder: (move:LayerMove) => void;
+  topmost: boolean;
+  bottommost: boolean;
   ai?: () => void;
 };
 type Point = { x: number; y: number };
@@ -28,7 +31,7 @@ const rad = Math.PI / 180;
 const clamp = (n:number, min:number, max:number) => Math.min(max, Math.max(min,n));
 const angle = (n:number) => (Math.round(n) + 540) % 360 - 180;
 
-export function Selection({item,box,change,remove,ai}:Props) {
+export function Selection({item,box,change,remove,ai,reorder,topmost,bottommost}:Props) {
   const host = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [scene, setScene] = useState({w:0, h:0, x:0, y:0, scale:0});
@@ -86,7 +89,9 @@ export function Selection({item,box,change,remove,ai}:Props) {
   const edges = [...points,to].map(p=>p.y);
   const above = Math.min(...edges)-80, below = Math.max(...edges)+28;
   const top = above>=2 || (below>scene.h-54 && cy>=scene.h/2) ? Math.max(2,above) : Math.min(scene.h-54,below);
-  const half = ai ? 92 : 70;
+  const behind = (item.zIndex ?? 1)<0;
+  const photoAction = behind ? "사진 앞으로 가져오기" : "사진 뒤로 보내기";
+  const half = Math.min(scene.w-4,8+44*(ai?6:5)+78)/2;
   const left = clamp(cx,half+2,scene.w-half-2) - half;
   const limit = item.kind==="text" ? 94 : 360;
 
@@ -137,7 +142,7 @@ export function Selection({item,box,change,remove,ai}:Props) {
   }
   const handlers = {onPointerMove:move,onPointerUp:finish,onPointerCancel:finish,onLostPointerCapture:finish};
 
-  return <div className="se-selection" ref={host}>
+  return <div className="se-selection" data-behind={behind} ref={host}>
     {scene.scale>0 && <>
       <div className="se-outline" style={{left:cx-w/2,top:cy-h/2,width:w,height:h,transform:"rotate("+item.angle+"deg)"}}/>
       <svg aria-hidden="true" width="100%" height="100%">
@@ -152,10 +157,14 @@ export function Selection({item,box,change,remove,ai}:Props) {
         style={{left:to.x,top:to.y}} onPointerDown={e=>begin(e)} onKeyDown={e=>nudge(e,true)} {...handlers}>
         <RotateCw aria-hidden="true"/>
       </div>
-      <div className="se-float" role="group" aria-label="선택한 요소 편집" style={{left,top}}>
+      <div className="se-float" role="group" aria-label="선택한 요소 편집" style={{left,top,width:2*half}}>
         <button type="button" aria-label="오른쪽으로 90도 회전" title="90도 회전" onClick={()=>change({angle:angle(item.angle+90)})}><RotateCwSquare/></button>
         <button type="button" aria-label="좌우 반전" title="좌우 반전" aria-pressed={!!item.flip} onClick={()=>change({flip:!item.flip})}><FlipHorizontal2/></button>
-        {ai && <button type="button" aria-label="AI로 편집" title="AI로 편집" onClick={ai}><Sparkles/></button>}
+        {ai && <button type="button" className="se-spark" aria-label="AI로 편집" title="AI로 편집" onClick={ai}><Sparkles/></button>}
+        <button type="button" aria-label="한 칸 위로" title="한 칸 위로" disabled={topmost} onClick={()=>reorder(1)}><ArrowUp/></button>
+        <button type="button" aria-label="한 칸 아래로" title="한 칸 아래로" disabled={bottommost} onClick={()=>reorder(-1)}><ArrowDown/></button>
+        <button type="button" className="se-photo-order" aria-label={photoAction} title={photoAction}
+          onClick={()=>reorder("acrossPhotos")}>{behind?"사진 앞으로":"사진 뒤로"}</button>
         <button type="button" aria-label="선택한 요소 삭제" title="삭제" onClick={remove}><Trash2/></button>
       </div>
     </>}

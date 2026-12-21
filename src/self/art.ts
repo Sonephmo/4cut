@@ -13,15 +13,40 @@ export const stickers = ["/design-assets/mascots/haesol.png",
   ].map(file => "/design-assets/haesol/" + file + ".svg")];
 export type Layer = {
   kind:"text"|"image"|"sticker"; value:string; x:number; y:number; size:number; angle:number;
-  font:number; color:string; flip?:boolean; source?:"naver";
+  font:number; color:string; flip?:boolean; source?:"naver"; zIndex?:number;
 };
 export type Design = { background:string; layers:Layer[]; artwork?:string };
 export const layer = (kind:Layer["kind"], value:string, size=24, x=143.5, y=364,
   angle=0, color="#ffffff", font=0):Layer => ({kind,value,size,x,y,angle,color,font});
 
-// Keep each photo editable, even if it sits entirely outside the four windows.
+// Array indices are used by the prompt editor and photo picker. Only the paint
+// order changes. New elements and drafts from older editors start at the top.
+export type LayerMove = -1 | 1 | "acrossPhotos";
+export function layerOrder(layers:Layer[]) {
+  const order:(number|"photos")[] = ["photos", ...layers.map((_,i)=>i)];
+  const depth = (i:number|"photos") => i==="photos" ? 0 : layers[i].zIndex ?? Number.MAX_SAFE_INTEGER;
+  return order.sort((a,b)=>depth(a)-depth(b));
+}
+export function moveLayer(layers:Layer[], selected:number, move:LayerMove):Layer[] {
+  const order=layerOrder(layers);
+  const from=order.indexOf(selected);
+  if(from<0)return layers;
+  const photos=order.indexOf("photos");
+  const to=move==="acrossPhotos" ? photos : from+move;
+  if(to<0 || to>=order.length)return layers;
+  order.splice(from,1);
+  order.splice(to,0,selected);
+  const center=order.indexOf("photos");
+  const result=layers.slice();
+  order.forEach((i,position)=>{
+    if(i!=="photos")result[i]={...layers[i],zIndex:position-center};
+  });
+  return result;
+}
+
+// Keep each photo and elements beneath the camera layer editable.
 export function keepAboveBackground(l:Layer, box?:Box) {
-  if(l.kind==="image") return true;
+  if(l.kind==="image" || (l.zIndex ?? 1)<0) return true;
   if(!box) return true;
   const c=Math.abs(Math.cos(l.angle*Math.PI/180)), s=Math.abs(Math.sin(l.angle*Math.PI/180));
   const w=(box.w*c+box.h*s)/2, h=(box.h*c+box.w*s)/2;
@@ -75,7 +100,10 @@ function font(l:Layer) {
   return (l.font === 0 ? "850 " : "400 ") + l.size + 'px "' + fonts[l.font][0] + '", "Pretendard Variable", sans-serif';
 }
 export type Box = {w:number;h:number};
-export function hit(layer:Layer, box:Box, x:number, y:number) {
+export function hit(layer:Layer, box:Box, x:number, y:number, selected=false) {
+  // A hidden item cannot intercept taps. Once selected in the list, its
+  // outline can still be dragged back out of a camera opening.
+  if(!selected && (layer.zIndex ?? 1)<0 && BASIC_FRAME.slots.some(s=>x>=s.x && x<s.x+s.w && y>=s.y && y<s.y+s.h))return false;
   const t = layer.angle*Math.PI/180, dx = x-layer.x, dy = y-layer.y;
   return Math.abs(dx*Math.cos(t)+dy*Math.sin(t)) <= box.w/2+4 && Math.abs(dy*Math.cos(t)-dx*Math.sin(t)) <= box.h/2+4;
 }
@@ -92,7 +120,8 @@ export async function draw(design:Design, mode:"edit"|"sample"|"export"|"ai", sc
     ? document.fonts.load(font(l),l.value || "가").then(()=>null) : load(l.value)));
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const sample = mode === "sample" ? await load("/design-assets/studio-sample.png") : null;
-  slots.forEach(({x,y,w,h},i) => {
+  const paintPhotos = () => slots.forEach(({x,y,w,h},i) => {
+    // A clear opening in the exported overlay reveals the actual camera photo.
     ctx.clearRect(x,y,w,h);
     if (mode === "export") return;
     if (sample) {
@@ -108,7 +137,10 @@ export async function draw(design:Design, mode:"edit"|"sample"|"export"|"ai", sc
       }
     }
   });
-  const boxes = design.layers.map((l,i) => {
+  const boxes:Box[]=[];
+  for(const i of layerOrder(design.layers)){
+    if(i==="photos"){ paintPhotos(); continue; }
+    const l=design.layers[i];
     const image = assets[i];
     ctx.save();
     ctx.translate(l.x,l.y);
@@ -125,8 +157,8 @@ export async function draw(design:Design, mode:"edit"|"sample"|"export"|"ai", sc
       ctx.fillText(l.value,0,0);
     }
     ctx.restore();
-    return {w,h};
-  });
+    boxes[i]={w,h};
+  }
   return {result,boxes};
 }
 

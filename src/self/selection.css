@@ -6,6 +6,7 @@
   position:absolute;outline:1.5px solid currentColor;
   box-shadow:0 0 0 2.5px #fff9,inset 0 0 0 1px #fff9;
 }
+.se-selection[data-behind=true] .se-outline {outline-style:dashed}
 .se-handle {
   position:absolute;display:grid;place-items:center;width:44px;height:44px;margin:-22px;
   pointer-events:auto;touch-action:none;clip-path:circle(50%);
@@ -24,8 +25,14 @@
   position:absolute;pointer-events:auto;display:flex;padding:4px;border-radius:18px;background:white;
   box-shadow:0 3px 8px #12275c1a,0 10px 24px #12275c1a,0 0 0 1px #17265e0d;
 }
-.se-float button {width:44px;color:#263451}
+.se-float button {flex:1 1 0;min-width:0;color:#263451}
 .se-float button[aria-pressed=true] {background:#edf2ff;color:var(--blue)}
 .se-float button svg {width:21px;height:21px}
-.se-float button:nth-child(3) {color:var(--blue)}
+.se-float .se-spark {color:var(--blue)}
+.se-float .se-photo-order {flex:0 0 78px;font-size:13px;color:#1d49f7;background:#edf2ff;font-weight:750}
+.se-float .se-photo-order:not(:disabled):hover {background:#dce6ff}
+@container (width < 345px) {
+  .se-float .se-photo-order {flex-basis:66px;font-size:12px}
+  .se-float button svg {width:18px;height:18px}
+}
 .se-float button:last-child {color:#d92c4d}
