@@ -6,6 +6,17 @@ import "./styles.css";
 import { initializeLocalKiosk, isLocalKiosk } from "./lib/localKiosk";
 
 async function mount() {
+  if (/^\/self(?:\/|$)/.test(location.pathname)) {
+    const external = import.meta.env.VITE_SELF_STUDIO_URL;
+    if (!isLocalKiosk && external && new URL(external).protocol === "https:" && new URL(external).origin !== location.origin) {
+      location.replace(new URL(location.pathname, external));
+      return;
+    }
+    document.title = "셀프 프레임 · 해솔네컷";
+    const { Studio } = await import("./self/Studio");
+    ReactDOM.createRoot(document.getElementById("root")!).render(<React.StrictMode><Studio /></React.StrictMode>);
+    return;
+  }
   if (isLocalKiosk) {
     document.documentElement.classList.add("local-kiosk");
     try { await initializeLocalKiosk(); }

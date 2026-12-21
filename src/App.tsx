@@ -1,12 +1,13 @@
 import { Home } from "./Home";
+import { SelfLookup } from "./self/SelfLookup";
 import { AiPreview, FrameChoices, Icon, OrderPreview, Wordmark } from "./Booth";
 import { PhotoSelection, StickerEditor } from "./PhotoStudio";
-import { initialStep, previousFromQuantity, isAiFrame, modeFor, HAESOL_ID } from "./shared/flow";
+import { initialStep, previousFromQuantity, isAiFrame, modeFor, HAESOL_ID, SELF_FRAME_ID } from "./shared/flow";
 import { CHIIKAWA_FRAME_ID } from "./shared/chiikawaFrame";
 import { captureCameraFrame } from "./lib/captureFrame";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { asset } from "./design/asset";
-import { composeChiikawaPrint, composeAnimalCrossingPrint, composeBioPrint, composeFinalImageBlob } from "./lib/composeCanvas";
+import { composeChiikawaPrint, composeAnimalCrossingPrint, composeBioPrint, composeFinalImageBlob, composeSelfPrint } from "./lib/composeCanvas";
 import { transformAnimalCrossingImage } from "./lib/acImageTransform";
 import { hasWebAiKey, setWebAiKey } from "./lib/falClient";
 import { startAudioCountdown } from "./lib/audioCountdown";
@@ -42,6 +43,7 @@ function revokeShotUrls(shots: Shot[]) {
 export function App() {
   const [step, setStep] = useState<AppStep>("MAIN");
   const [frameId, setFrameId] = useState("basic_001");
+  const [selfFrameUrl, setSelfFrameUrl] = useState<string | null>(null);
   const [chiikawaStyle, setChiikawaStyle] = useState<ChiikawaStyle>("human");
   const [copies, setCopies] = useState(1);
   const [designColor, setDesignColor] = useState("");
@@ -123,6 +125,11 @@ export function App() {
   const selectTotal = ai ? SELECT_TOTAL_AC : SELECT_TOTAL;
   const isChiikawa = frameId === CHIIKAWA_FRAME_ID;
   const mode = modeFor(frameId);
+
+  // SelfLookup transfers ownership of its PNG on selection. Keep it for retakes.
+  useEffect(() => () => {
+    if (selfFrameUrl?.startsWith("blob:")) URL.revokeObjectURL(selfFrameUrl);
+  }, [selfFrameUrl]);
 
   useEffect(() => {
     if (countdownSoundRef.current) countdownSoundRef.current.muted = muted;
@@ -319,8 +326,9 @@ export function App() {
 
   const previousQuantity = () => {
     const target = previousFromQuantity(frameId);
-    if (target === "MAIN") resetFlow();
-    else setStep(target);
+    if (target === "MAIN") return resetFlow();
+    if (target === "SELF_LOOKUP") setSelfFrameUrl(null);
+    setStep(target);
   };
 
   const startShooting = async () => {
@@ -396,9 +404,11 @@ export function App() {
         setLoadingText("사진을 합성하고 있어요…");
         setJob({ uuid: session.uuid, status: "COMPOSING", progress: 10 });
 
-        const blob = effectiveFrameId.startsWith("bh_bio")
-          ? await composeBioPrint(urls, effectiveFrameId as "bh_bio_black" | "bh_bio_pink")
-          : await composeFinalImageBlob(urls, effectiveFrameId, allStickers);
+        const blob = effectiveFrameId === SELF_FRAME_ID
+          ? await composeSelfPrint(urls, selfFrameUrl)
+          : effectiveFrameId.startsWith("bh_bio")
+            ? await composeBioPrint(urls, effectiveFrameId as "bh_bio_black" | "bh_bio_pink")
+            : await composeFinalImageBlob(urls, effectiveFrameId, allStickers);
 
         if (isLocalKiosk) {
           await printLocalImage(session.uuid, copies, blob);
@@ -451,7 +461,8 @@ export function App() {
       return;
     }
 
-    if (window.kioskApi?.startJob) {
+    // The legacy index-only print path cannot carry a custom PNG overlay.
+    if (effectiveFrameId !== SELF_FRAME_ID && window.kioskApi?.startJob) {
       try {
         await window.kioskApi.startJob({
           uuid: session.uuid,
@@ -624,6 +635,7 @@ export function App() {
     revokeShotUrls(shots);
     setStep("MAIN");
     setFrameId("basic_001");
+    setSelfFrameUrl(null);
     setChiikawaStyle("human");
     setSession(null);
     setCopies(1);
@@ -1075,10 +1087,14 @@ export function App() {
             {selecting && <strong aria-live="polite">{selectedCount} / {selectTotal}</strong>}
           </div>}
           <div className="stage-body" key={step}>
+            {step === "SELF_LOOKUP" && <SelfLookup onBack={resetFlow} onSelect={imageUrl => {
+              setSelfFrameUrl(imageUrl);
+              setStep("QUANTITY");
+            }}/>}
             {choosing && <FrameChoices frameId={frameId} style={chiikawaStyle}
               onChange={id => isChiikawa ? setChiikawaStyle(id as ChiikawaStyle) : setFrameId(id)}/>}
             {step === "QUANTITY" && <div className="order">
-              <OrderPreview frameId={frameId} style={chiikawaStyle}/>
+              <OrderPreview frameId={frameId} style={chiikawaStyle} selfFrameUrl={selfFrameUrl}/>
               <section className="counter" aria-label="인쇄 매수">
                 <h2>인쇄 매수</h2>
                 <div className="stepper">
@@ -1120,7 +1136,7 @@ export function App() {
                 }}>다시 촬영</button>}
               </div>
             </div>}
-            {selecting && <PhotoSelection frameId={frameId} shots={shots} selectedShots={selectedShots}
+            {selecting && <PhotoSelection frameId={frameId} selfFrameUrl={selfFrameUrl} shots={shots} selectedShots={selectedShots}
               onToggle={toggleShot} error={acTransformError}/>}
             {step === "DESIGN" && <StickerEditor selectedShots={selectedShots} color={designColor} onColor={setDesignColor}
               stickers={committedStickers} onStickers={setCommittedStickers} active={activeSticker} onActive={setActiveSticker}/>}
@@ -1132,6 +1148,7 @@ export function App() {
                   <h1>인쇄를 확인해 주세요</h1>
                   <p className="errorText">{job?.errorMessage === "SUPABASE_NOT_CONFIGURED"
                     ? "인쇄 서버가 연결되지 않았어요. 운영자에게 문의해 주세요."
+                    : job?.errorMessage === "SELF_FRAME_INVALID" ? "셀프 프레임을 불러오지 못했어요. 프레임을 다시 확인해 주세요."
                     : job?.errorMessage?.startsWith("SHOT_NOT_FOUND") ? "선택한 사진을 찾지 못했어요. 다시 촬영해 주세요."
                     : job?.errorMessage || "프린터 상태를 확인해 주세요."}</p>
                   <button className="primary" onClick={() => void openOperatorPanel()}>운영자 설정</button>

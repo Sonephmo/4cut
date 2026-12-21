@@ -1,0 +1,153 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { PNG } from './fal-runtime.bundle.mjs';
+import { runSelfAI } from './self-ai.mjs';
+
+export function studioAddress(value) {
+  if (!value) return null;
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || url.password || url.username) throw new Error('SELF_STUDIO_URL_INVALID');
+  return url.origin + '/self/';
+}
+
+const maxBytes = 4_350_000;
+async function read(request, limit = maxBytes) {
+  if (+request.headers['content-length'] > limit) throw new Error('SIZE');
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of request) {
+    length += chunk.length;
+    if (length > limit) throw new Error('SIZE');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+let mask;
+export function photoMask() {
+  if (mask) return mask;
+  const data = Buffer.alloc(1148 * 1728 * 4, 255);
+  for (const x of [10, 148]) {
+    for (const [top, bottom] of [[9, 149], [158, 297]]) {
+      for (let y = top * 4; y < bottom * 4; y++) {
+        const i = (y * 1148 + x * 4) * 4;
+        data.fill(Buffer.from([0,0,0,255]), i, i + 129 * 16);
+      }
+    }
+  }
+  mask = PNG.sync.write({ data, width:1148, height:1728 });
+  return mask;
+}
+
+function allowed(password, body, hash) {
+  if (hash) {
+    if (!/^[a-f0-9]{64}$/.test(password || '') || !Number.isSafeInteger(body.time) ||
+        Math.abs(Date.now() - body.time) > 60000 || !/^[a-f0-9]{64}$/.test(body.signature || '')) return false;
+    const auth = createHmac('sha256', Buffer.from(password, 'hex'))
+      .update(JSON.stringify([body.confirm, body.onlyId ?? null, body.time])).digest();
+    return timingSafeEqual(auth, Buffer.from(body.signature, 'hex'));
+  }
+  const candidate = body.password;
+  if (!password || typeof candidate !== 'string') return false;
+  const a = Buffer.from(password), b = Buffer.from(candidate);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+const failures = {
+  SIZE: [413, '이미지가 너무 커요. 더 작은 이미지로 시도해 주세요.'],
+  SELF_FRAME_INVALID: [400, '사진 네 칸이 비어 있는 프레임만 저장할 수 있어요.'],
+  SELF_FRAME_NAME_INVALID: [400, '프레임 이름을 1~30자로 입력해 주세요.'],
+  SELF_FRAME_FULL: [507, '게시판이 가득 찼어요. 운영자에게 알려 주세요.'],
+  SELF_AI_INVALID_INPUT: [400, '이미지나 요청 문장을 다시 확인해 주세요.'],
+  SELF_AI_RESULT_TOO_LARGE: [413, 'AI 결과가 너무 커요. 이미지를 단순하게 바꿔 보세요.'],
+  SELF_AI_NOT_CONFIGURED: [503, '운영자가 AI를 열면 사용할 수 있어요.'],
+  SELF_AI_TIMEOUT: [504, 'AI 응답 시간이 길어졌어요. 요청이 처리 중일 수 있어요.'],
+  SELF_AI_FAILED: [502, 'AI가 이미지를 만들지 못했어요. 요청 내용을 확인해 주세요.'],
+  SELF_AI_RESULT_INVALID: [502, 'AI 결과를 사용할 수 없어요. 이미지를 바꿔 보세요.'],
+  SELF_AI_LIMIT: [429, '오늘 사용 가능한 AI 횟수를 모두 썼어요.'],
+};
+
+export function createSelfApi({ store, password, hash = false, studioUrl = null, cloud = false, key, dailyLimit = 0,
+  reserve, generate = runSelfAI }) {
+  const ai = Boolean(key && Number.isSafeInteger(dailyLimit) && dailyLimit > 0);
+  const buckets = new Map();
+  function take(id, limit, interval) {
+    const now = Date.now();
+    if (buckets.size > 2000) {
+      for (const [k, value] of buckets) if (value.end <= now) buckets.delete(k);
+      if (buckets.size > 2000) return false;
+    }
+    const b = buckets.get(id);
+    if (!b || b.end <= now) { buckets.set(id, { count:1, end:now+interval }); return true; }
+    return ++b.count <= limit;
+  }
+
+  return async function handle(request, response) {
+    const { method, headers } = request;
+    const params = new URL(request.url, 'http://localhost').searchParams;
+    const action = params.get('action');
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    if (cloud && method === 'GET') response.setHeader('Access-Control-Allow-Origin', '*');
+    function send(status, data) {
+      response.statusCode = status;
+      const image = Buffer.isBuffer(data);
+      response.setHeader('Content-Type', image ? 'image/png' : 'application/json; charset=utf-8');
+      response.end(image ? data : JSON.stringify(typeof data === 'string' ? {error:data} : data));
+    }
+    try {
+      if (method === 'GET' && action === 'config') {
+        return send(200, { studioUrl: cloud ? studioAddress('https://' + headers.host) : studioUrl, ai });
+      }
+      if (!store || (studioUrl && !cloud)) return send(503, '온라인 게시판에 연결해 주세요.');
+      if (method === 'GET' && action === 'admin-time') return send(200, { signed:hash, time:Date.now() });
+      if (method === 'GET' && action === 'list') {
+        return send(200, await store.list((params.get('q') || '').slice(0,100), Number(params.get('page'))));
+      }
+      if (method === 'GET' && (action === 'thumb' || action === 'frame')) {
+        const id = params.get('id') || '';
+        const bytes = /^[a-f0-9-]{36}$/.test(id) && await store.lookup(id, action === 'thumb');
+        return bytes ? send(200, bytes) : send(404, '프레임이 없어요. 게시판을 새로고침해 주세요.');
+      }
+      if (method !== 'POST') return send(404, '지원하지 않는 요청이에요.');
+      if (headers['x-self-request'] !== '1' || (cloud && headers.origin !== 'https://' + headers.host)) {
+        return send(403, '셀프 프레임 사이트에서 다시 시도해 주세요.');
+      }
+      const ip = cloud ? headers['x-vercel-forwarded-for'] || headers['x-real-ip'] || 'public' : 'local';
+      if (action === 'clear') {
+        if (!take('admin'+ip, 6, 60000)) return send(429, '1분 뒤 다시 시도해 주세요.');
+        const body = JSON.parse((await read(request, 2048)).toString('utf8'));
+        const bulk = body.confirm === 'CLEAR_SELF_FRAMES' && body.onlyId === undefined;
+        const single = body.confirm === 'DELETE_ONE_FRAME' && typeof body.onlyId === 'string' && /^[a-f0-9-]{36}$/.test(body.onlyId);
+        if ((!bulk && !single) || !allowed(password, body, hash))
+          return send(403, '운영자 비밀번호를 확인해 주세요.');
+        return send(200, { count: await store.clear(body.onlyId) });
+      }
+      if (headers['content-type'] !== 'image/png') return send(415, 'PNG 파일만 올릴 수 있어요.');
+      if (action === 'save') {
+        if (!take('save'+ip, 45, 60000)) return send(429, '잠시 후 다시 저장해 주세요.');
+        if (cloud && !password) return send(503, '게시판 운영자 설정을 확인해 주세요.');
+        const name = decodeURIComponent(headers['x-self-name'] || '');
+        return send(201, await store.save(await read(request), name));
+      }
+      if (action === 'ai') {
+        if (!ai) return send(503, '운영자가 AI 사용을 열면 이용할 수 있어요.');
+        const kind = params.get('kind');
+        const prompt = decodeURIComponent(headers['x-self-prompt'] || '').trim();
+        if (!['image','frame'].includes(kind) || !prompt || prompt.length > 400 || headers['x-self-consent'] !== 'yes')
+          return send(400, '요청 문장과 외부 전송 동의를 확인해 주세요.');
+        const image = await read(request);
+        if (!take('ai'+ip, 10, 60000)) return send(429, '1분 뒤 다시 시도해 주세요.');
+        const day = new Date().toISOString().slice(0,10);
+        if (reserve) await reserve(day, dailyLimit);
+        else if (!take('daily'+day, dailyLimit, 86400000)) throw new Error('SELF_AI_LIMIT');
+        const result = await generate({ kind, prompt, image, key, mask:kind === 'frame' ? photoMask() : undefined });
+        return send(200, result);
+      }
+      return send(404, '지원하지 않는 요청이에요.');
+    } catch (error) {
+      if (error instanceof URIError || error instanceof SyntaxError) return send(400, '요청 형식을 확인해 주세요.');
+      const [status, message] = failures[error.message] || [503,'서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'];
+      return send(status, message);
+    }
+  };
+}

@@ -3,7 +3,7 @@ import { asset } from "./design/asset";
 import { localPrintSamples } from "./lib/localKiosk";
 import { FramePreview } from "./FramePreview";
 import { BASIC_FRAME, BIO_FRAME } from "./lib/composeCanvas";
-import { modeFor, HAESOL_ID, FOREST_ID } from "./shared/flow";
+import { modeFor, HAESOL_ID, FOREST_ID, SELF_FRAME_ID } from "./shared/flow";
 import { AC_FRAME } from "./shared/animalCrossingFrame";
 import { CHIIKAWA_FRAME, CHIIKAWA_FRAME_ID } from "./shared/chiikawaFrame";
 import type { ChiikawaStyle } from "./shared/types";
@@ -112,10 +112,16 @@ export function FrameChoices({ frameId, style, onChange }: {
   </div>;
 }
 
-export function OrderPreview({ frameId, style }: { frameId: string; style: ChiikawaStyle }) {
+export function OrderPreview({ frameId, style, selfFrameUrl }: {
+  frameId: string; style: ChiikawaStyle; selfFrameUrl?: string | null;
+}) {
   const { theme, title } = modeFor(frameId);
   return <div className={"order-preview tile-" + theme}>
-    <SamplePrint frameId={frameId} style={style}/>
+    {frameId === SELF_FRAME_ID ? (
+      <span className="sample-print">
+        <FramePreview frameId={frameId} selfFrameUrl={selfFrameUrl} />
+      </span>
+    ) : <SamplePrint frameId={frameId} style={style}/>}
     <strong>{title}</strong>
     {frameId === HAESOL_ID && <span>촬영 후 색과 스티커를 골라요</span>}
   </div>;

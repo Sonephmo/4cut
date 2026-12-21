@@ -3,6 +3,7 @@
 .cursor/
 AppData/
 node_modules/
+public/segment/
 dist/
 release/
 *.exe
@@ -26,3 +27,4 @@ api.example
 local-kiosk/operator-pin.txt
 local-kiosk/docs/9*.md
 .DS_Store
+local-kiosk/self-admin.txt

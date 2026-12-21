@@ -8,6 +8,8 @@ import { promisify } from 'node:util';
 import { SonyCamera } from './camera.mjs';
 import { LocalStore, atomicJson } from './store.mjs';
 import { LocalAi, loadFalKey, falAdapter, imageType } from './ai.mjs';
+import { FrameStore } from './self-frames.mjs';
+import { createSelfApi, studioAddress } from './self-api.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const execFileAsync = promisify(execFile);
@@ -17,6 +19,7 @@ const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 
 const sampleStems = ['bio-pink', 'bio-black', 'basic-white', 'basic-black', 'haesol', 'forest', 'forest-alt', 'chiikawa-human', 'chiikawa-animal'];
 const samplePrefix = '/api/print-samples/';
+mime['.wasm'] = 'application/wasm';
 
 // Only probe the named examples. Never list an operator's files or expose their paths.
 async function printSample(directory, stem, withBytes = false) {
@@ -96,6 +99,13 @@ export async function createKioskServer(options = {}) {
   });
   const store = new LocalStore(dataDir, printImage);
   await store.init();
+  const config = options.previewPage ? {} : await fs.readFile(path.join(here, 'config.json'), 'utf8')
+    .then(JSON.parse).catch(error => { if (error.code !== 'ENOENT') throw error; return {}; });
+  const studioUrl = studioAddress(options.studioUrl ?? (options.previewPage ? null : process.env.SELF_STUDIO_URL || config.SELF_STUDIO_URL));
+  const frames = new FrameStore(dataDir);
+  const selfApi = createSelfApi({ store: frames, password: pin, studioUrl,
+    key: options.previewPage ? '' : process.env.SELF_FAL_KEY,
+    dailyLimit: Number(process.env.SELF_AI_LIMIT) });
 
   function json(response, status, body) {
     response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -139,6 +149,14 @@ export async function createKioskServer(options = {}) {
       const route = url.pathname;
       const method = request.method;
       if (method === 'OPTIONS') return json(response, 403, { error: 'CROSS_ORIGIN_NOT_ALLOWED' });
+      if (route === '/api/self') return await selfApi(request, response);
+      if (method === 'GET' && /^\/self(?:\/(?:board|design|admin)?)?\/?$/.test(route)) {
+        if (studioUrl) {
+          response.writeHead(302, { Location: studioUrl + route.slice(5).replace(/^\//, '') });
+          return response.end();
+        }
+        return await sendFile(response, path.join(webDir, 'index.html'));
+      }
       if (method === 'GET' && route === '/api/bootstrap') {
         const printSamples = {};
         await Promise.all(sampleStems.map(async stem => {
@@ -325,7 +343,7 @@ export async function createKioskServer(options = {}) {
     }
   });
   server.requestTimeout = 90000;
-  server.on('close', () => { store.closed = true; ai.closed = true; camera.close(); });
+  server.on('close', () => { frames.close?.(); store.closed = true; ai.closed = true; camera.close(); });
   return { server, store, camera, ai, dataDir };
 }
 

@@ -10,13 +10,14 @@ import "./photo-studio.css";
 
 type PhotoSelectionProps = {
   frameId: string;
+  selfFrameUrl?: string | null;
   shots: Shot[];
   selectedShots: Shot[];
   onToggle: (index: number) => void;
   error: string | null;
 };
 
-export function PhotoSelection({ frameId, shots, selectedShots, onToggle, error }: PhotoSelectionProps) {
+export function PhotoSelection({ frameId, selfFrameUrl, shots, selectedShots, onToggle, error }: PhotoSelectionProps) {
   const single = isAiFrame(frameId);
   const frame = frameId.startsWith("bh_bio") ? BIO_FRAME : BASIC_FRAME;
   const slot = single ? (frameId === CHIIKAWA_FRAME_ID ? CHIIKAWA_FRAME : AC_FRAME).photo : frame.slots[0];
@@ -41,7 +42,7 @@ export function PhotoSelection({ frameId, shots, selectedShots, onToggle, error 
                   </svg>
                   선택한 사진
                 </div>
-            ) : <FramePreview frameId={frameId} selectedShots={selectedShots} />}
+            ) : <FramePreview frameId={frameId} selfFrameUrl={selfFrameUrl} selectedShots={selectedShots} />}
           </div>
         </div>
         <div className="studio-gallery">

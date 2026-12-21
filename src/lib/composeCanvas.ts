@@ -4,6 +4,7 @@ import { AC_FRAME } from "../shared/animalCrossingFrame";
 import { CHIIKAWA_FRAME } from "../shared/chiikawaFrame";
 
 // Preview and print share these logical coordinates. Print at 4× resolution.
+const PRINT_SCALE = 4;
 export const BASIC_FRAME = {
   width: 287,
   height: 432,
@@ -112,13 +113,12 @@ function drawFourPhotos(
   photos: HTMLImageElement[],
   background?: string,
 ) {
-  const scale = 4;
   const canvas = document.createElement("canvas");
-  canvas.width = frame.width * scale;
-  canvas.height = frame.height * scale;
+  canvas.width = frame.width * PRINT_SCALE;
+  canvas.height = frame.height * PRINT_SCALE;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("CANVAS_CONTEXT_FAIL");
-  ctx.scale(scale, scale);
+  ctx.scale(PRINT_SCALE, PRINT_SCALE);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   if (background) {
@@ -169,6 +169,28 @@ export async function composeFinalImageBlob(
     const height = img.naturalHeight * scale;
     ctx.drawImage(img, x + (w - width) / 2, y + (h - height) / 2, width, height);
   });
+  return toPng(ctx.canvas);
+}
+
+/** Validate at selection time and again when the final sheet is composed. */
+export async function loadSelfFrame(selfFrameUrl: string | null): Promise<HTMLImageElement> {
+  if (!selfFrameUrl || !/^(blob:|data:image\/png[;,])/i.test(selfFrameUrl)) {
+    throw new Error("SELF_FRAME_INVALID");
+  }
+  const overlay = await loadImage(selfFrameUrl).catch(() => { throw new Error("SELF_FRAME_INVALID"); });
+  if (overlay.naturalWidth !== BASIC_FRAME.width * PRINT_SCALE ||
+      overlay.naturalHeight !== BASIC_FRAME.height * PRINT_SCALE) {
+    throw new Error("SELF_FRAME_INVALID");
+  }
+  return overlay;
+}
+
+/** The imported PNG owns the entire design, including the footer. */
+export async function composeSelfPrint(imageUrls: string[], selfFrameUrl: string | null): Promise<Blob> {
+  if (imageUrls.length !== BASIC_FRAME.slots.length) throw new Error("SELECTED_PATHS_MUST_BE_4");
+  const [overlay, ...photos] = await Promise.all([loadSelfFrame(selfFrameUrl), ...imageUrls.map(loadImage)]);
+  const ctx = drawFourPhotos(BASIC_FRAME, photos, "#fff");
+  ctx.drawImage(overlay, 0, 0, BASIC_FRAME.width, BASIC_FRAME.height);
   return toPng(ctx.canvas);
 }
 

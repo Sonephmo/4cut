@@ -9,8 +9,9 @@ require('esbuild').buildSync({
   banner: { js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' },
 });
 fs.copyFileSync(path.join(root, 'node_modules/@fal-ai/client/LICENSE'), path.join(root, 'local-kiosk/FAL-CLIENT-LICENSE.txt'));
+fs.copyFileSync(path.join(root, 'node_modules/pngjs/LICENSE'), path.join(root, 'local-kiosk/PNGJS-LICENSE.txt'));
 const configPath = path.join(root, 'local-kiosk/config.json');
-if (!fs.existsSync(configPath)) {
+if (!process.argv.includes('--no-config') && !fs.existsSync(configPath)) {
   const env = fs.existsSync(path.join(root, '.env')) ? parseEnv(fs.readFileSync(path.join(root, '.env'), 'utf8')) : {};
   const key = process.env.FAL_KEY || env.FAL_KEY;
   if (key) fs.writeFileSync(configPath, JSON.stringify({ FAL_KEY: key }, null, 2));

@@ -1,10 +1,10 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon, SamplePrint } from "./Booth";
-import { isAiFrame, MODES } from "./shared/flow";
+import { isAiFrame, STANDARD_MODES } from "./shared/flow";
 import "./home-dialog.css";
 
-type Mode = typeof MODES[number];
+type Mode = typeof STANDARD_MODES[number];
 type Props = {
   onClose: () => void;
   onSelect: (id: string) => void;
@@ -68,7 +68,7 @@ export function HomeDialog({ onClose, onSelect }: Props) {
             <button className="hd-primary" type="button" onClick={() => onSelect(pick.id)}>이 프레임으로</button>
           </div>
         </> : <div className="hd-choices">
-          {MODES.map(mode =>
+          {STANDARD_MODES.map(mode =>
             <button type="button" key={mode.id} onClick={() => setPick(mode)}>
               <span>{tastes[mode.theme]}{isAiFrame(mode.id) && <small>AI</small>}</span>
               <Icon name="arrow" />

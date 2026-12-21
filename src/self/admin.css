@@ -1,0 +1,79 @@
+.self-admin {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: max(5vmin, env(safe-area-inset-top)) max(4vw, env(safe-area-inset-right))
+    max(5vmin, env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left));
+  background: #f5f7fb;
+  color: #171923;
+  font: 550 clamp(16px, 2.1vmin, 21px)/1.5 "Pretendard Variable", "Malgun Gothic", sans-serif;
+  letter-spacing: -.025em;
+  word-break: keep-all;
+}
+.self-admin, .self-admin * { box-sizing: border-box; }
+.self-admin > div { width: min(100%, 31em); margin: auto; }
+.self-admin a, .self-admin button, .self-admin [role="status"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45em;
+  min-height: 44px;
+  font-weight: 720;
+}
+.self-admin a { color: #1843d4; text-decoration: none; }
+.self-admin svg { flex: none; width: 1.2em; height: 1.2em; }
+.self-admin h1 { font-size: 1.85em; margin: 1.25em 0 .65em; }
+.self-admin h2 { font-size: 1.25em; margin: 0; }
+.self-admin form, .self-admin dialog {
+  border-radius: 1.35em;
+  border: 1px solid #e2e7ef;
+  background: white;
+  padding: clamp(20px, 4vmin, 40px);
+  box-shadow: 0 .5em 2em #14244508;
+}
+.self-admin p { color: #56627b; margin: .7em 0 0; }
+.self-admin label { display: block; margin: 1.8em 0 .45em; font-weight: 720; }
+.self-admin input, .self-admin button {
+  width: 100%;
+  border-radius: .8em;
+  border: 0;
+  padding: .8em;
+  background: #eff2f7;
+  color: #171923;
+  font: inherit;
+}
+.self-admin input { border: 1px solid #d4dce8; background: white; }
+.self-admin button { cursor: pointer; font-weight: 720; margin-top: 1em; }
+.self-admin .self-admin-danger { background: #bd2238; color: white; }
+.self-admin .self-admin-danger:enabled:hover { background: #a3192b; }
+.self-admin button:disabled { cursor: wait; opacity: .6; }
+.self-admin :focus-visible { outline: 3px solid #184bff; outline-offset: 3px; }
+.self-admin [role="status"] { color: #087556; }
+.self-admin [role="alert"] { color: #ad1a2f; overflow-wrap: anywhere; }
+.self-admin dialog { max-width: 93vw; max-height: 94dvh; width: 24em; }
+.self-admin dialog::backdrop { background: #121d3466; backdrop-filter: blur(5px); }
+.self-admin dialog > svg { color: #bd2238; width: 2em; height: 2em; margin-bottom: .7em; }
+.self-admin dialog > div { display: grid; grid-template-columns: 2fr 3fr; gap: .6em; }
+.self-admin nav, .self-admin-search > div, .self-admin .self-admin-pick {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+}
+.self-admin > div > nav { margin-bottom: .8em; }
+.self-admin nav button { margin: 0; background: #e5eaf2; }
+.self-admin nav [aria-pressed="true"] { background: #173fdd; color: white; }
+.self-admin-search > div { margin: 1em 0; }
+.self-admin-search > div input { min-width: 0; }
+.self-admin-search > div button { width: auto; flex: none; margin: 0; }
+.self-admin-search section { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55em; }
+.self-admin-search section button {
+  margin: 0;
+  flex-direction: column;
+  padding: .65em .35em;
+  font-size: .9em;
+  overflow-wrap: anywhere;
+}
+.self-admin-search section button:enabled:hover { background: #dce6ff; }
+.self-admin img { width: min(4.4em, 100%); aspect-ratio: 287 / 432; background: #dbe3ef; box-shadow: 0 .1em .4em #15234a22; }
+.self-admin .self-admin-pick { color: #15234a; font-weight: 750; overflow-wrap: anywhere; }
+.self-admin .self-admin-pick img { width: 5.5em; flex: none; }
+.self-admin-search nav { margin-top: 1em; }

@@ -1,0 +1,239 @@
+.self-landing {
+  --royal: #204bea;
+  --grid: clamp(22px, 4.2vmin, 56px);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 320px;
+  padding: max(4.8vmin, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-right))
+    max(4.8vmin, env(safe-area-inset-bottom)) max(5vw, env(safe-area-inset-left));
+  color: #191a1e;
+  background: #fffdf7;
+  font-family: "Pretendard Variable", "Malgun Gothic", sans-serif;
+}
+
+.self-landing::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(#426bc318 1px, transparent 1px),
+    linear-gradient(90deg, #426bc318 1px, transparent 1px);
+  background-size: var(--grid) var(--grid);
+  background-position: center;
+  mask-image: linear-gradient(105deg, #0004, #0006 35%, #000 75%);
+}
+
+.self-landing__layout {
+  width: min(100%, 177dvh, 1820px);
+  height: 100%;
+  margin: auto;
+  display: grid;
+  grid-template:
+    "brand prints" 1fr
+    "copy  prints" auto
+    "start prints" auto
+    ".     prints" 1fr
+    / 44% 56%;
+  padding-left: min(2vw, 36px);
+}
+
+.self-landing .wordmark {
+  grid-area: brand;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  gap: .28em;
+  font-size: clamp(21px, 4.15vmin, 48px);
+  color: inherit;
+  font-weight: 850;
+  line-height: 1;
+  letter-spacing: -.05em;
+}
+
+.self-landing .wordmark svg { width: .96em; height: .96em; color: var(--royal); }
+.self-landing__copy { grid-area: copy; z-index: 1; }
+
+.self-landing__copy h1 {
+  margin: 0;
+  font-size: clamp(32px, min(6.8vw, 11.5dvh), 120px);
+  font-weight: 900;
+  line-height: 1.11;
+  letter-spacing: -.066em;
+  white-space: nowrap;
+}
+
+.self-landing__copy h1 span {
+  position: relative;
+  isolation: isolate;
+  color: var(--royal);
+}
+
+.self-landing__copy h1 svg {
+  position: absolute;
+  z-index: -1;
+  left: -.04em;
+  bottom: -.035em;
+  width: 103%;
+  height: .27em;
+}
+
+.self-landing__copy p {
+  margin: 1.28em 0 0;
+  font-size: clamp(15px, min(1.85vw, 3.12dvh), 34px);
+  line-height: 1.45;
+  font-weight: 540;
+  letter-spacing: -.036em;
+  color: #474950;
+  word-break: keep-all;
+}
+
+.self-landing__actions {
+  grid-area: start;
+  justify-self: start;
+  display: flex;
+  gap: .65em;
+  width: min(100%, 18em);
+  margin-top: 1.85em;
+  font-size: clamp(16px, min(2.1vw, 3.6dvh), 38px);
+}
+.self-landing__start, .self-landing__board {
+  flex: 1;
+  padding: .96em .55em;
+  min-height: 52px;
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55em;
+  font-size: inherit;
+  line-height: 1.15;
+  font-weight: 730;
+  letter-spacing: -.032em;
+  white-space: nowrap;
+}
+.self-landing__start {
+  color: #fff;
+  background: var(--royal);
+  box-shadow: 0 .12em 0 #1438b8, 0 .4em .85em -.32em #194bff59;
+}
+.self-landing__board {
+  color: var(--royal);
+  background: white;
+  box-shadow: inset 0 0 0 2px #ccd8ff, 0 .12em 0 #ccd8ff;
+  text-decoration: none;
+}
+.self-landing__actions svg { width: 1.24em; height: 1.24em; stroke-width: 2.15; }
+.self-landing__actions > :focus-visible { outline: 3px solid #15161a; outline-offset: 6px; }
+
+@media (hover: hover) {
+  .self-landing__start:hover { background: #123edb; }
+  .self-landing__board:hover { background: #eef3ff; }
+}
+
+/* Keep the entire arrangement in view as the tablet changes orientation. */
+.self-collage {
+  grid-area: prints;
+  container-type: size;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.self-collage__board {
+  width: min(114cqw, 100cqh);
+  aspect-ratio: 1;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  container-type: inline-size;
+}
+
+.self-print {
+  position: absolute;
+  width: 31%;
+  aspect-ratio: 2 / 3;
+  background: white;
+  box-shadow:
+    0 0 0 .32cqw white,
+    0 .12cqw .24cqw .34cqw #2525471c,
+    .5cqw 1.15cqw 1.5cqw -.35cqw #23203b2b,
+    .8cqw 2.4cqw 4.2cqw -.7cqw #54492e26;
+}
+
+.self-print img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.self-print--1 { top: 6%; left: 11%; rotate: -10deg; }
+.self-print--2 { top: 4.6%; left: 45%; rotate: 7deg; }
+.self-print--3 { top: 48.6%; left: 22%; rotate: 5deg; }
+.self-print--4 { top: 47%; left: 55%; rotate: -7deg; }
+
+/* Translucent torn washi tape crosses each paper edge. */
+.self-print--1::after, .self-print--4::after {
+  content: "";
+  position: absolute;
+  width: 47%;
+  height: 8.8%;
+  clip-path: polygon(0 1%,100% 0,98% 18%,100% 35%,98% 55%,100% 76%,98% 100%,0 98%,2% 80%,0 60%,2% 45%,0 27%,2% 14%);
+}
+
+.self-print--1::after {
+  left: 25%;
+  top: -4%;
+  rotate: 4deg;
+  background: repeating-linear-gradient(130deg, #ffffff4a 0 .65cqw, transparent .65cqw 1.5cqw), #ffda59e0;
+}
+
+.self-print--4::after {
+  right: -12%;
+  top: 3%;
+  rotate: 39deg;
+  background: radial-gradient(#fffb 17%, transparent 20%) 0 0 / 1.45cqw 1.45cqw, #ff9cbbeb;
+}
+
+.self-collage__stars, .self-collage__heart {
+  position: absolute;
+  color: #202026;
+  stroke: currentColor;
+  stroke-linejoin: round;
+}
+
+.self-collage__stars { top: 20%; left: 80%; width: 14%; stroke-width: 3.5; rotate: 7deg; }
+.self-collage__heart { top: 63%; left: 6%; width: 13%; rotate: -17deg; }
+.self-collage__heart path:first-child { stroke: none; }
+
+@media (max-aspect-ratio: 1/1) {
+  .self-landing { min-height: 520px; }
+  .self-landing::before { mask-image: linear-gradient(#0005, #000 60%, #0009); }
+  .self-landing__layout {
+    width: min(100%, 1120px);
+    padding-left: 0;
+    grid-template: "brand" auto "copy" auto "prints" minmax(0, 1fr) "start" auto / 100%;
+    gap: clamp(14px, 2.5dvh, 42px);
+  }
+  .self-landing .wordmark { font-size: clamp(21px, 4.5vw, 48px); }
+  .self-landing__copy { text-align: center; }
+  .self-landing__copy h1 { font-size: clamp(34px, min(11.8vw, 6.45dvh), 100px); }
+  .self-landing__copy p { margin-top: .9em; font-size: clamp(15px, min(4.2vw, 2.5dvh), 32px); }
+  .self-landing__actions {
+    justify-self: center;
+    width: min(100%, 20em);
+    margin-top: 0;
+    font-size: clamp(17px, min(5.2vw, 2.7dvh), 36px);
+  }
+}
+
+@media (max-height: 450px) and (orientation: landscape) {
+  .self-landing__actions { margin-top: 1.15em; }
+  .self-landing__actions > * { padding-block: .68em; }
+}
+@media (max-width: 690px) and (orientation: landscape) {
+  .self-landing__actions svg { display: none; }
+  .self-landing__actions > * { padding-inline: .3em; }
+}

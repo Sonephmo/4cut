@@ -71,7 +71,7 @@
 }
 .collection-bottom {
   container-type: size;
-  grid-template: "basic forest world" minmax(0, 1fr) / 1fr 1fr 1fr;
+  grid-template: "basic forest self" minmax(0, 1fr) / 1fr 1fr 1fr;
 }
 .showcase {
   background-color: #fff;
@@ -105,10 +105,10 @@
   white-space: nowrap;
   letter-spacing: -.025em;
 }
-button.showcase img, .print-pair, .character-pair, .mix { transition: scale .38s cubic-bezier(.2,.77,.23,1); }
+button.showcase img, .print-pair, .character-pair, .mix, .self-print-art { transition: scale .38s cubic-bezier(.2,.77,.23,1); }
 @media (hover: hover) {
   button.showcase:hover { transform: translateY(-2px); box-shadow: 0 .72vmin 2.25vmin #181c3717; }
-  .showcase:hover :is(.cover-collage > img,.print-pair,.mix,.character-pair) { scale: 1.045; }
+  .showcase:hover :is(.cover-collage > img,.print-pair,.mix,.character-pair,.self-print-art) { scale: 1.045; }
 }
 
 /* The cover pairs both print colors with the two school mascots. */
@@ -178,13 +178,13 @@ button.showcase img, .print-pair, .character-pair, .mix { transition: scale .38s
 /* Each spotlight pairs the character and a complete example print. */
 .frame-haesol { grid-area: haesol; }
 .frame-chiikawa { grid-area: chiikawa; }
-.frame-haesol, .frame-chiikawa, .frame-basic, .frame-forest, .chaworld {
+.frame-haesol, .frame-chiikawa, .frame-basic, .frame-forest, .frame-self {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
 }
-.frame-haesol strong, .frame-chiikawa strong, .frame-basic strong, .frame-forest strong {
+.frame-haesol strong, .frame-chiikawa strong, .frame-basic strong, .frame-forest strong, .frame-self strong {
   margin-top: 10.5cqh;
   font: 820 min(10.1cqw, 12cqh)/1 var(--gothic);
   letter-spacing: -.035em;
@@ -258,10 +258,11 @@ button.showcase img, .print-pair, .character-pair, .mix { transition: scale .38s
 .mix span:nth-child(3) { width: 29%; top: 0; right: 24%; }
 .mix span:nth-child(3) img { object-position: center 60%; }
 
-/* The two arches show the same paper shapes as the color and quantity steps. */
+/* Lower row */
 .frame-basic { grid-area: basic; color: var(--royal); }
 .frame-forest { grid-area: forest; color: #238251; }
-.frame-basic, .frame-forest {
+.frame-self { grid-area: self; color: var(--royal); }
+.frame-basic, .frame-forest, .frame-self {
   border-radius: 50% 50% var(--corner) var(--corner) / min(16cqw, 52%) min(16cqw, 52%) var(--corner) var(--corner);
 }
 .collection-bottom .showcase > strong {
@@ -283,34 +284,12 @@ button.showcase img, .print-pair, .character-pair, .mix { transition: scale .38s
 }
 .print-pair .sample-print + .sample-print { right: 19%; left: auto; transform: rotate(9deg); }
 
-/* A static preview, deliberately outside of the selectable modes. */
-.chaworld {
-  grid-area: world;
-  background-color: #f1faff;
-  background-image: linear-gradient(#7eafd526 1px, transparent 1px), linear-gradient(90deg, #7eafd526 1px, transparent 1px);
-  background-size: max(12px, 6.5cqh) max(12px, 6.5cqh);
-  text-align: center;
-}
-.chaworld-title { margin-top: min(12cqw, 12cqh); }
-.chaworld-title strong {
-  font-size: max(17px, min(11.6cqw, 13.5cqh));
-  color: #246190;
-  letter-spacing: -.06em;
-  font-weight: 890;
-  line-height: 1.1;
-}
-.chaworld-title span {
-  display: block;
-  margin-top: .55em;
-  color: #b5386b;
-  font: 800 max(10px, min(5.2cqw, 6.25cqh))/1.1 var(--gothic);
-  letter-spacing: .08em;
-}
-.chaworld > img {
+.frame-self .self-print-art {
   position: absolute;
-  width: min(94cqw, 103cqh);
-  bottom: 1%;
-  image-rendering: pixelated;
+  width: min(85cqw, 71cqh);
+  height: 59cqh;
+  bottom: 3%;
+  filter: drop-shadow(0 1.1cqh 1.5cqh #283fb71a);
 }
 
 @media (orientation: landscape) {
@@ -350,12 +329,16 @@ button.showcase img, .print-pair, .character-pair, .mix { transition: scale .38s
 }
 @media (orientation: portrait) and (max-width: 470px) {
   .home .collection { grid-template-rows: minmax(0, 1fr) min(32dvh, 74vw); }
-  .collection-bottom { grid-template: "basic forest" 1.8fr "world world" 1fr / 1fr 1fr; }
-  .chaworld { flex-direction: row; justify-content: space-evenly; }
-  .chaworld-title { margin: 0; }
-  .chaworld-title strong { font-size: clamp(17px, 5.4cqw, 24px); }
-  .chaworld-title span { font-size: clamp(10px, 2.9cqw, 14px); }
-  .chaworld > img { position: relative; bottom: 0; width: min(48cqw, 172cqh); }
+  .collection-bottom { grid-template: "basic forest" 1.8fr "self self" 1fr / 1fr 1fr; }
+  .collection-bottom .frame-self {
+    border-radius: var(--corner);
+    align-items: flex-start;
+    justify-content: center;
+    padding-left: 7%;
+  }
+  .collection-bottom .showcase.frame-self > strong { margin: 0; font-size: clamp(16px, 5.4cqw, 25px); }
+  .collection-bottom .showcase.frame-self > strong + span { font-size: clamp(11px, 3.8cqw, 16px); }
+  .frame-self .self-print-art { right: 4%; width: 39cqw; height: 92cqh; bottom: 4%; }
 }
 @container (aspect-ratio > 2) {
   .cover-caption { top: 7%; }

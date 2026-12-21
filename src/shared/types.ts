@@ -1,5 +1,6 @@
 export type AppStep =
   | "MAIN"
+  | "SELF_LOOKUP"
   | "CHIIKAWA_STYLE_SELECT"
   | "FRAME_CONFIRM"
   | "QUANTITY"

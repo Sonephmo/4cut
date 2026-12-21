@@ -8,8 +8,48 @@ import "./home.css";
 
 type Theme = typeof MODES[number]["theme"];
 
+function SelfPrintArt() {
+  return <svg aria-hidden="true" className="self-print-art" viewBox="0 0 248 206" fill="none">
+    <g transform="rotate(-12 102 103)">
+      <rect x="45" y="16" width="121" height="178" rx="7" fill="#d0dfff"/>
+      <rect x="40" y="10" width="121" height="178" rx="7" fill="#2755e7"/>
+      <rect x="48" y="18" width="49" height="54" rx="2" fill="#bbe9ff"/>
+      <circle cx="82" cy="32" r="8" fill="#ffda54"/>
+      <path d="M48 58 63 37 77 54 84 45 97 60V72H48Z" fill="#fff"/>
+      <rect x="104" y="18" width="49" height="54" rx="2" fill="#ffc3d2"/>
+      <circle cx="128.5" cy="45" r="17" fill="#fff"/>
+      <path d="M123 39v4m11-4v4m-14 6q8 11 17 0" stroke="#234dd6" strokeWidth="3" strokeLinecap="round"/>
+      <rect x="48" y="79" width="49" height="54" rx="2" fill="#a5bcff"/>
+      <path d="M72 87c1 13 6 18 20 19-14 2-19 7-20 19-2-12-7-17-19-19 12-1 17-6 19-19Z" fill="white"/>
+      <rect x="104" y="79" width="49" height="54" rx="2" fill="#fff0a6"/>
+      <path d="M128 122c-6-6-18-13-18-22a10 10 0 0 1 18-5 10 10 0 0 1 18 5c0 9-12 16-18 22Z" fill="#ff779c"/>
+      <path d="M57 163q39-29 16 1t23-3q9-10 7 2t25-6" stroke="white" strokeWidth="4.5" strokeLinecap="round"/>
+    </g>
+    <g transform="translate(134 151) rotate(-54)">
+      <path d="M0 0 34-14H136a9 9 0 0 1 9 9V5a9 9 0 0 1-9 9H34Z" fill="#153bba" opacity=".24" transform="translate(-4 5)"/>
+      <path d="M0 0 34-14H136a9 9 0 0 1 9 9V5a9 9 0 0 1-9 9H34Z" fill="#ffd6a4"/>
+      <path d="M0 0 13-5V5Z" fill="#182864"/>
+      <path d="M34-14h81v28H34l-6-7 6-7-6-7Z" fill="#ffcc34"/>
+      <path d="M34-14h81v7H28Z" fill="#ffec8b"/>
+      <path d="M28 7h87v7H34Z" fill="#ff962f"/>
+      <path d="M115-14h12v28h-12Z" fill="#deedff"/>
+      <path d="M115 7h12v7h-12Z" fill="#9ab8fb"/>
+      <path d="M127-14h9a9 9 0 0 1 9 9V5a9 9 0 0 1-9 9h-9Z" fill="#ff829f"/>
+    </g>
+    <path d="M197 6q2 19 21 21-19 2-21 21-2-19-21-21 19-2 21-21Z" fill="#ffca33"/>
+    <path d="M16 77q2 11 13 13-11 2-13 13Q14 92 3 90q11-2 13-13Z" fill="#3f71ff"/>
+    <path d="m198 150 19-8m-20 21 13 6" stroke="#3f71ff" strokeWidth="6" strokeLinecap="round"/>
+  </svg>;
+}
+
 function FrameArt({ theme }: { theme: Theme }) {
   switch (theme) {
+    case "self":
+      return <>
+        <strong>SELF FRAME</strong>
+          <span>셀프 프레임 · 모두의 디자인</span>
+        <SelfPrintArt/>
+      </>;
     case "bio":
       return <>
         <span className="cover-type" aria-hidden="true">CHA<br/>&amp; BIO</span>
@@ -80,13 +120,7 @@ export function Home({ onSelect }: { onSelect: (id: string) => void }) {
     <div className="collection-bottom">
       {frame("basic")}
       {frame("forest")}
-      <div className="showcase chaworld">
-        <div className="chaworld-title">
-          <strong>차의월드</strong>
-          <span>COMING SOON</span>
-        </div>
-        <img alt="" src={asset("chaworld-room.svg")}/>
-      </div>
+      {frame("self")}
     </div>
     {recommending && <HomeDialog onClose={() => setRecommending(false)} onSelect={onSelect}/>}
   </section>;

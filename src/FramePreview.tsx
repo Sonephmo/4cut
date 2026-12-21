@@ -1,15 +1,17 @@
 import { BASIC_FRAME, BIO_FRAME, FRAME_DATA, bioFrameSrc } from "./lib/composeCanvas";
+import { SELF_FRAME_ID } from "./shared/flow";
 import type { Shot } from "./shared/types";
 
 // Example sheets are confined to the menu. Capture and editing always use real shots.
 type Props = { frameId: string } & (
-  | { selectedShots?: Shot[]; sampleSheet?: never }
-  | { selectedShots?: never; sampleSheet: string }
+  | { selectedShots?: Shot[]; sampleSheet?: never; selfFrameUrl?: string | null }
+  | { selectedShots?: never; sampleSheet: string; selfFrameUrl?: never }
 );
 
 /** 인화지 좌표는 합성기와 공유하고 화면에 맞춰 SVG 전체를 확대·축소한다. */
-export function FramePreview({ frameId, selectedShots = [], sampleSheet }: Props) {
+export function FramePreview({ frameId, selectedShots = [], sampleSheet, selfFrameUrl }: Props) {
   const bio = frameId.startsWith("bh_bio");
+  const selfFrame = frameId === SELF_FRAME_ID;
   const { width, height, slots } = bio ? BIO_FRAME : BASIC_FRAME;
   const { quote, brand, brandText } = BASIC_FRAME;
   const info = FRAME_DATA[frameId] ?? FRAME_DATA.designed_default;
@@ -17,7 +19,7 @@ export function FramePreview({ frameId, selectedShots = [], sampleSheet }: Props
   return (
     <svg viewBox={`0 0 ${width} ${height}`} width="100%" style={{ display: "block" }}
       role="img" aria-label={sampleSheet ? "프레임 예시" : "인쇄 미리보기"}>
-      <rect width={width} height={height} fill={bio ? "#fff" : info.bgColor} />
+      <rect width={width} height={height} fill={bio || selfFrame ? "#fff" : info.bgColor} />
       {slots.map(({ x, y, w, h }, index) => {
         if (sampleSheet) {
           // Each quadrant of the edge-to-edge contact sheet is one pose.
@@ -40,8 +42,9 @@ export function FramePreview({ frameId, selectedShots = [], sampleSheet }: Props
           </g>
         );
       })}
-      {bio ? (
-        <image href={bioFrameSrc(frameId)} width={width} height={height} preserveAspectRatio="none" />
+      {bio || selfFrame ? (
+        <image href={bio ? bioFrameSrc(frameId) : selfFrameUrl ?? undefined}
+          width={width} height={height} preserveAspectRatio="none" />
       ) : (
         <g fill={info.textColor} textAnchor="middle" dominantBaseline="central" fontWeight="400" letterSpacing="0">
           {info.quote && <text x={quote.x + quote.w / 2} y={quote.y + quote.h / 2}
