@@ -22,6 +22,10 @@ test("the self frame is selectable but recommendations only include ready-made f
 test("the public booth skips print quantity and keeps frame-specific back navigation", () => {
   assert.equal(flow.initialStep(flow.HAESOL_ID, true), "CAMERA_GUIDE");
   assert.equal(flow.previousFromQuantity(flow.HAESOL_ID), "MAIN");
+  assert.equal(flow.initialStep(flow.FOREST_ID, true), "AC_CAMERA_GUIDE");
+  assert.equal(flow.previousFromQuantity(flow.FOREST_ID), "MAIN");
+  assert.equal(flow.initialStep("chiikawa", true), "CHIIKAWA_STYLE_SELECT");
+  assert.equal(flow.previousFromQuantity("chiikawa"), "CHIIKAWA_STYLE_SELECT");
   assert.equal(flow.initialStep(flow.SELF_FRAME_ID, true), "SELF_LOOKUP");
   assert.equal(flow.previousFromQuantity(flow.SELF_FRAME_ID), "SELF_LOOKUP");
   for (const id of ["bh_bio", "basic_001"]) {

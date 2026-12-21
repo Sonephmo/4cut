@@ -47,6 +47,10 @@ function checkPng(bytes, code, maxEdge = 8192) {
   }
 }
 
+export function validateBoothPng(bytes) {
+  checkPng(bytes, INVALID, 1600);
+}
+
 // The first length-prefixed PNG is the source. Reject invalid framing and PNG
 // structure before reserving quota. Full decoding happens before any upload.
 export function unpackSelfAIImages(body) {
@@ -141,7 +145,7 @@ async function download(link, request) {
   return decode(Buffer.concat(chunks), BAD_RESULT);
 }
 
-async function edit({ kind, image, mask, references = [], prompt, key }, { request, signal, pollMs }) {
+async function edit({ kind, image, mask, references = [], prompt, key, booth = false }, { request, signal, pollMs }) {
   if (typeof key !== 'string' || !key.trim() || /[\r\n]/.test(key)) throw new SelfAIError('SELF_AI_NOT_CONFIGURED');
   if (!['image', 'frame'].includes(kind) || typeof prompt !== 'string' || !prompt.trim() ||
       prompt.length > 16000 || (kind === 'image' && mask != null) ||
@@ -189,7 +193,8 @@ async function edit({ kind, image, mask, references = [], prompt, key }, { reque
     ...(!stencil && source.data.some((v, i) => i % 4 === 3 && v === 0) ? { background: 'transparent' } : {}),
     prompt: [...instructions, prompt.trim()].join('\n'),
     num_images: 1, limit_generations: true, resolution: '1K',
-    aspect_ratio: stencil ? '2:3' : 'auto', output_format: 'png', safety_tolerance: '2',
+    // Both 4×6 booth frames have an 863×1034 portrait opening.
+    aspect_ratio: stencil ? '2:3' : booth ? '4:5' : 'auto', output_format: 'png', safety_tolerance: '2',
   };
 
   // The SDK retries queue submissions. A paid POST must be attempted only once.

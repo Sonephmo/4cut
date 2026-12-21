@@ -68,7 +68,7 @@ async function buildStudio() {
 
   for (const file of [
     "self-cloud.mjs", "self-api.mjs", "self-blob.mjs", "self-frames.mjs", "self-ai.mjs",
-    "self-naver.mjs", "self-photo.mjs",
+    "self-naver.mjs", "self-photo.mjs", "booth-prompts.mjs",
     "fal-runtime.bundle.mjs", "FAL-CLIENT-LICENSE.txt", "PNGJS-LICENSE.txt",
   ]) copy(path.join(kiosk, file), "lib/" + file);
   for (const name of ["react", "react-dom", "scheduler", "lucide-react", "qrcode.react"]) {

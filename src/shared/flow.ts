@@ -36,7 +36,8 @@ export function initialStep(id: string, skipQuantity = false): AppStep {
   if (theme === "basic" || theme === "bio") return "FRAME_CONFIRM";
   if (theme === "chiikawa") return "CHIIKAWA_STYLE_SELECT";
   if (theme === "self") return "SELF_LOOKUP";
-  return skipQuantity ? "CAMERA_GUIDE" : "QUANTITY";
+  if (!skipQuantity) return "QUANTITY";
+  return isAiFrame(id) ? "AC_CAMERA_GUIDE" : "CAMERA_GUIDE";
 }
 
 export function previousFromQuantity(id: string): AppStep {

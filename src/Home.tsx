@@ -2,8 +2,7 @@ import { useState } from "react";
 import { SamplePrint } from "./Booth";
 import { HomeDialog } from "./HomeDialog";
 import { asset } from "./design/asset";
-import { FOREST_ID, HAESOL_ID, MODES, isAiFrame } from "./shared/flow";
-import { isPublicBooth } from "./lib/localKiosk";
+import { FOREST_ID, HAESOL_ID, MODES } from "./shared/flow";
 import { CHIIKAWA_FRAME_ID } from "./shared/chiikawaFrame";
 import "./home.css";
 
@@ -69,7 +68,7 @@ function FrameArt({ theme }: { theme: Theme }) {
       const haesol = theme === "haesol";
       return <>
         <strong>{haesol ? "HAESOL" : "CHAIKAWA"}</strong>
-        <span>{haesol ? "해솔이 스티커로 꾸미기" : isPublicBooth ? "차의카와 · 현장 전용" : "차의카와 · AI 프레임"}</span>
+        <span>{haesol ? "해솔이 스티커로 꾸미기" : "차의카와 · AI 프레임"}</span>
         <span className="character-pair" aria-hidden="true">
           <SamplePrint frameId={haesol ? HAESOL_ID : CHIIKAWA_FRAME_ID}/>
           <img alt="" src={asset(haesol ? "mascots/haesol.png" : "chiikawa/card-character-left.png")}/>
@@ -81,7 +80,7 @@ function FrameArt({ theme }: { theme: Theme }) {
       const forest = theme === "forest";
       return <>
         <strong>{forest ? "CHA FOREST" : "BASIC"}</strong>
-        <span>{forest ? isPublicBooth ? "차대의숲 · 현장 전용" : "차대의숲 · AI 프레임" : "기본 프레임 · 블랙 & 화이트"}</span>
+        <span>{forest ? "차대의숲 · AI 프레임" : "기본 프레임 · 블랙 & 화이트"}</span>
         <span className="print-pair" aria-hidden="true">
           <SamplePrint frameId={forest ? FOREST_ID : "basic_black"} alternate={forest}/>
           <SamplePrint frameId={forest ? FOREST_ID : "basic_white"}/>
@@ -95,9 +94,8 @@ export function Home({ onSelect }: { onSelect: (id: string) => void }) {
   const [recommending, setRecommending] = useState(false);
   const frame = (theme: Theme) => {
     const mode = MODES.find(item => item.theme === theme)!;
-    const onsite = isPublicBooth && isAiFrame(mode.id);
     return <button className={"showcase frame-" + theme} onClick={() => onSelect(mode.id)}
-      disabled={onsite} aria-label={onsite ? mode.title + " · 현장 전용" : mode.title} aria-description={mode.description}>
+      aria-label={mode.title} aria-description={mode.description}>
       <FrameArt theme={theme}/>
     </button>;
   };

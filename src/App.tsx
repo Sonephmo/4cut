@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { asset } from "./design/asset";
 import { BASIC_FRAME, composeChiikawaPrint, composeAnimalCrossingPrint, composeBioPrint, composeFinalImageBlob, composeSelfPrint } from "./lib/composeCanvas";
 import { transformAnimalCrossingImage } from "./lib/acImageTransform";
+import { transformBoothPhoto } from "./lib/boothPhoto";
 import { hasWebAiKey, setWebAiKey } from "./lib/falClient";
 import { startAudioCountdown } from "./lib/audioCountdown";
 import { getSupabase, getSavedSupabaseConfig, saveSupabaseConfig } from "./lib/supabaseClient";
@@ -47,6 +48,9 @@ export function App() {
   const [frameId, setFrameId] = useState("basic_001");
   const [selfFrameUrl, setSelfFrameUrl] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  // A new shoot always starts a new cache, even when the frame is unchanged.
+  const boothResults = useRef(new Map<string, Blob>());
+  const converting = useRef(false);
   const [chiikawaStyle, setChiikawaStyle] = useState<ChiikawaStyle>("human");
   const [copies, setCopies] = useState(1);
   const [designColor, setDesignColor] = useState("");
@@ -245,7 +249,10 @@ export function App() {
       throw new Error("VIDEO_NOT_READY");
     }
 
-    const canvas = captureCameraFrame(video, video.videoWidth, video.videoHeight);
+    // Bound the worst-case PNG size without reducing normal 1280 × 720 video.
+    const {videoWidth: w, videoHeight: h} = video;
+    const edge = isPublicBooth && ai ? Math.min(1600, Math.max(w, h) * 1024 / Math.sqrt(w * h)) : Infinity;
+    const canvas = captureCameraFrame(video, w, h, edge);
 
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
@@ -296,6 +303,7 @@ export function App() {
   };
 
   const toggleShot = (index: number) => {
+    setAcTransformError(null);
     setShots((prev) => {
       if (selfFrame) return chooseSelfShot(prev, index);
       const selectCap = selectTotal;
@@ -332,7 +340,6 @@ export function App() {
   };
 
   const chooseMode = (id: string) => {
-    if (isPublicBooth && isAiFrame(id)) return;
     setFrameId(id);
     setStep(initialStep(id, isPublicBooth));
   };
@@ -364,6 +371,7 @@ export function App() {
       setConnecting(false);
     }
     revokeShotUrls(shotsRef.current);
+    boothResults.current.clear();
     capturePromisesRef.current.clear();
     retryCaptureRef.current = false;
     setShots(createShots(shotTotal));
@@ -523,14 +531,36 @@ export function App() {
       return;
     }
     const shot = shots.find((s) => s.selectedOrder !== null);
-    if (!shot?.previewUrl) {
+    if (!shot?.previewUrl || converting.current) {
       return;
     }
+    converting.current = true;
     setAcTransformError(null);
     setStep("AC_TRANSFORMING");
     setLoadingText(frameId === CHIIKAWA_FRAME_ID ? "치이카와 스타일로 변환 중…" : "동물의 숲 스타일로 변환 중…");
     setJob({ uuid: session.uuid, status: "COMPOSING", progress: 5 });
     try {
+      if (isPublicBooth) {
+        const source = shot.previewUrl;
+        let photo = boothResults.current.get(source);
+        if (!photo) {
+          photo = await transformBoothPhoto(source, isChiikawa ? chiikawaStyle : "forest");
+          boothResults.current.set(source, photo);
+        }
+        setLoadingText("프레임을 입히고 있어요…");
+        const url = URL.createObjectURL(photo);
+        try {
+          const compose = isChiikawa ? composeChiikawaPrint : composeAnimalCrossingPrint;
+          setDownloadUrl(URL.createObjectURL(await compose(url)));
+        } catch {
+          throw new Error("프레임을 불러오지 못했어요. 같은 사진을 다시 누르면 변환 결과를 재사용해요.");
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+        setJob(null);
+        setStep("END");
+        return;
+      }
       const outUrl = await transformAnimalCrossingImage(shot.previewUrl, frameId === CHIIKAWA_FRAME_ID ? "chiikawa" : "ac", chiikawaStyle, session.uuid);
       /** blob: URL 중복 선택 시 새 탭 문제 방지: 이전 동숲 결과만 해제 */
       if (transformedImageUrl?.startsWith("blob:")) {
@@ -562,6 +592,8 @@ export function App() {
       setStep("AC_SELECT");
       setJob(null);
       acPrintReadyRef.current = null;
+    } finally {
+      converting.current = false;
     }
   };
 
@@ -656,6 +688,7 @@ export function App() {
     setFrameId("basic_001");
     setSelfFrameUrl(null);
     setDownloadUrl(null);
+    boothResults.current.clear();
     setChiikawaStyle("human");
     setSession(null);
     setCopies(1);
@@ -1074,6 +1107,7 @@ export function App() {
   const guideStep = ai ? "AC_CAMERA_GUIDE" : "CAMERA_GUIDE";
   const afterFrame = () => setStep(isPublicBooth ? guideStep : "QUANTITY");
   const finishLabel = isPublicBooth ? "사진 완성하기" : "인쇄하기";
+  const aiReady = isPublicBooth && ai && boothResults.current.has(selectedShots[0]?.previewUrl || "");
   const testMode = isLocalKiosk && !!localHealth?.skipPrint;
   const showingShot = shootingPhase === "gap" && !!lastCapturedUrl;
   const slotIndex = selfSlot(Math.max(0, currentShot - 1));
@@ -1139,8 +1173,11 @@ export function App() {
                 <h2>총 <em>{shotTotal}장</em>을 촬영해요</h2>
                 <p>카메라를 보고 포즈를 잡아주세요.<br/>한 컷마다 {COUNTDOWN_SECONDS}초를 센 뒤 자동으로 찍어요.</p>
                 <p>{selfFrame ? "1번부터 4번 칸까지 순서대로 두 번 찍고, 칸마다 한 장씩 골라주세요."
-                  : ai ? "고른 한 장은 AI 변환을 위해 외부 서비스로 전송돼요." : "촬영이 끝나면 마음에 드는 4장을 골라주세요."}</p>
-                {isPublicBooth && <p>촬영한 사진은 이 기기에서만 처리해요. 완성한 네 컷은 PNG로 저장할 수 있어요.</p>}
+                  : ai ? isPublicBooth
+                    ? "AI 변환하기를 누르면 고른 한 장만 fal.ai와 Google에 보내요. 완성된 사진은 PNG로 저장할 수 있어요."
+                    : "고른 한 장은 AI 변환을 위해 외부 서비스로 전송돼요."
+                  : "촬영이 끝나면 마음에 드는 4장을 골라주세요."}</p>
+                {isPublicBooth && !ai && <p>촬영한 사진은 이 기기에서만 처리해요. 완성한 네 컷은 PNG로 저장할 수 있어요.</p>}
                 {cameraError && <p role="alert" className="errorText">{cameraError}</p>}
               </div>
             </div>}
@@ -1179,11 +1216,12 @@ export function App() {
                   <p>고른 사진은 그대로 있어요. 사진을 확인한 후 다시 시도해 주세요.</p>
                   <button className="primary" onClick={() => setStep(frameId === HAESOL_ID ? "DESIGN" : "SELECT")}>돌아가기</button>
                 </> : isPublicBooth && downloadUrl && step === "END" ? <>
-                  <h1>네 컷이 완성됐어요</h1>
+                  <h1>{ai ? "AI 사진이 완성됐어요" : "네 컷이 완성됐어요"}</h1>
                   <img className="booth-result" src={downloadUrl} alt="완성된 해솔네컷"/>
                   <p>처음으로 돌아가면 사진이 사라져요. 먼저 저장해 주세요.</p>
                   <div className="booth-save">
-                    <button className="secondary" onClick={resetFlow}>처음으로</button>
+                    {ai ? <button className="secondary" onClick={() => { setDownloadUrl(null); setStep("AC_SELECT"); }}>사진 선택</button>
+                      : <button className="secondary" onClick={resetFlow}>처음으로</button>}
                     <a className="primary" download={`해솔네컷-${session?.uuid.slice(0, 8)}.png`} href={downloadUrl}>사진 저장</a>
                   </div>
                 </> : failed ? <>
@@ -1212,7 +1250,7 @@ export function App() {
           {guiding && actions(() => { setCameraError(null); if (isPublicBooth) previousQuantity(); else setStep("QUANTITY"); }, startShooting, connecting ? "연결 중…" : "촬영 시작")}
           {selecting && actions(() => { setAcTransformError(null); setStep(guideStep); },
             () => ai ? void runAcTransform() : frameId === HAESOL_ID ? setStep("DESIGN") : void startJob(),
-            ai ? "AI 변환하기" : frameId === HAESOL_ID ? "꾸미기" : finishLabel, selectedCount !== selectTotal, "다시 촬영")}
+            ai ? (aiReady ? "결과 다시 보기" : "AI 변환하기") : frameId === HAESOL_ID ? "꾸미기" : finishLabel, selectedCount !== selectTotal, "다시 촬영")}
           {step === "DESIGN" && actions(() => setStep("SELECT"), () => void startJob(designColor),
             finishLabel, !designColor || (!activeSticker && !committedStickers.length))}
           {step === "AC_RESULT" && actions(() => setStep("AC_SELECT"), startAcPrintJob, "인쇄하기", false, "사진 선택")}

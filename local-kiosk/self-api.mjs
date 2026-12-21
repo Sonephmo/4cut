@@ -1,8 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { PNG } from './fal-runtime.bundle.mjs';
-import { runSelfAI, SELF_MAX_BYTES, unpackSelfAIImages } from './self-ai.mjs';
+import { runSelfAI, SELF_MAX_BYTES, unpackSelfAIImages, validateBoothPng } from './self-ai.mjs';
+import { boothPrompts } from './booth-prompts.mjs';
 import { createNaverSearch, verifyNaverTicket } from './self-naver.mjs';
 import { fetchPublicPhoto } from './self-photo.mjs';
+
+const boothOrigin = 'https://haesol-4cut.vercel.app';
 
 export function studioAddress(value) {
   if (!value) return null;
@@ -107,9 +110,10 @@ export function createSelfApi({ store, password, hash = false, studioUrl = null,
     const { method, headers } = request;
     const params = new URL(request.url, 'http://localhost').searchParams;
     const action = params.get('action');
+    const booth = action === 'booth';
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
-    if (cloud && method === 'GET') response.setHeader('Access-Control-Allow-Origin', '*');
+    if (cloud && method === 'GET' && !booth) response.setHeader('Access-Control-Allow-Origin', '*');
     function send(status, data) {
       response.statusCode = status;
       const image = Buffer.isBuffer(data);
@@ -117,6 +121,20 @@ export function createSelfApi({ store, password, hash = false, studioUrl = null,
       response.end(image ? data : JSON.stringify(typeof data === 'string' ? {error:data} : data));
     }
     try {
+      // Only the three booth transforms accept cross-origin writes. All studio
+      // actions (including admin, publishing and free-form AI) stay same-origin.
+      if (booth) {
+        response.setHeader('Vary', 'Origin');
+        if (!cloud || headers.origin !== boothOrigin) return send(403, '해솔네컷 촬영 화면에서 다시 시도해 주세요.');
+        response.setHeader('Access-Control-Allow-Origin', boothOrigin);
+        if (method === 'OPTIONS') {
+          if (headers['access-control-request-method'] !== 'POST') return send(405, '지원하지 않는 요청이에요.');
+          response.setHeader('Access-Control-Allow-Methods', 'POST');
+          response.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Self-Request');
+          response.statusCode = 204;
+          return response.end();
+        }
+      }
       if (method === 'GET' && action === 'config') {
         return send(200, { studioUrl: cloud ? studioAddress('https://' + headers.host) : studioUrl, ai,
           naver: search ? (allowImport ? 'import' : 'view') : undefined });
@@ -132,7 +150,7 @@ export function createSelfApi({ store, password, hash = false, studioUrl = null,
         return bytes ? send(200, bytes) : send(404, '프레임이 없어요. 게시판을 새로고침해 주세요.');
       }
       if (method !== 'POST') return send(404, '지원하지 않는 요청이에요.');
-      if (headers['x-self-request'] !== '1' || (cloud && headers.origin !== 'https://' + headers.host)) {
+      if (headers['x-self-request'] !== '1' || (cloud && !booth && headers.origin !== 'https://' + headers.host)) {
         return send(403, '셀프 프레임 사이트에서 다시 시도해 주세요.');
       }
       const ip = cloud ? headers['x-vercel-forwarded-for'] || headers['x-real-ip'] || 'public' : 'local';
@@ -175,13 +193,18 @@ export function createSelfApi({ store, password, hash = false, studioUrl = null,
         const name = decodeURIComponent(headers['x-self-name'] || '');
         return send(201, await store.save(await read(request), name));
       }
-      if (action === 'ai') {
+      if (action === 'ai' || booth) {
         if (!ai) return send(503, '운영자가 AI 사용을 열면 이용할 수 있어요.');
-        const kind = params.get('kind');
-        const prompt = decodeURIComponent(headers['x-self-prompt'] || '').trim();
-        if (!['image','frame'].includes(kind) || !prompt || prompt.length > 400)
+        const style = params.get('style');
+        if (booth && (!Object.hasOwn(boothPrompts, style) || params.getAll('style').length !== 1 ||
+            headers['x-self-prompt'] !== undefined || params.has('kind')))
+          return send(400, '촬영 프레임을 다시 골라 주세요.');
+        const kind = booth ? 'image' : params.get('kind');
+        const prompt = booth ? boothPrompts[style] : decodeURIComponent(headers['x-self-prompt'] || '').trim();
+        if (!['image','frame'].includes(kind) || !prompt || (!booth && prompt.length > 400))
           return send(400, '편집할 대상과 400자 이내의 요청 문장을 확인해 주세요.');
         const body = await read(request);
+        if (booth) validateBoothPng(body);
         const images = packed ? unpackSelfAIImages(body) : { image: body };
         if (!take('ai'+ip, 10, 60000)) return send(429, '1분 뒤 다시 시도해 주세요.');
         if (!unlimited) {
@@ -189,7 +212,8 @@ export function createSelfApi({ store, password, hash = false, studioUrl = null,
           if (reserve) await reserve(day, limit);
           else if (!take('daily'+day, limit, 86400000)) throw new Error('SELF_AI_LIMIT');
         }
-        const result = await generate({ kind, prompt, ...images, key, mask:kind === 'frame' ? photoMask() : undefined });
+        const result = await generate({ kind, prompt, ...images, key, ...(booth ? { booth:true } : {}),
+          mask:kind === 'frame' ? photoMask() : undefined });
         return send(200, result);
       }
       return send(404, '지원하지 않는 요청이에요.');

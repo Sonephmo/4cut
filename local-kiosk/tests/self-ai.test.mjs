@@ -70,6 +70,18 @@ test('single image edit submits once and downloads without credentials', async (
   assert.deepEqual(calls.downloads, ['https://v3.fal.media/result.png']);
 });
 
+test('web booth uses a portrait ratio and one source photo in a single paid submission', async () => {
+  const { calls, run } = provider();
+  await run({ ...input, booth:true });
+  assert.equal(calls.uploads.length, 1);
+  assert.equal(calls.submissions.length, 1);
+  const { url, input:payload } = calls.submissions[0];
+  assert.equal(url, 'https://queue.fal.run/google/nano-banana-3/edit');
+  assert.equal(payload.aspect_ratio, '4:5');
+  assert.equal(payload.num_images, 1);
+  assert.equal(payload.limit_generations, true);
+});
+
 test('repeated source labels reuse the single original upload', async () => {
   const { calls, run } = provider();
   const prompt = '[원본]에서 [원본]의 배경만 바꿔 줘';

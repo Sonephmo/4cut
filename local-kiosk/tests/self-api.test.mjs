@@ -9,6 +9,7 @@ import os from 'node:os';
 import { PNG } from '../fal-runtime.bundle.mjs';
 import { createSelfApi, naverConfig, photoMask, studioAddress } from '../self-api.mjs';
 import { FrameStore } from '../self-frames.mjs';
+import { boothPrompts } from '../booth-prompts.mjs';
 
 const password = 'test-board-only';
 const key = 'test-generator-only';
@@ -135,6 +136,53 @@ test('invalid requests are rejected before storage, and a linked kiosk cannot cr
   assert.deepEqual(await (await linked.request('config')).json(), { studioUrl, ai: false });
   assert.equal((await linked.request('list')).status, 503);
   assert.equal((await linked.post('clear', clear)).status, 503);
+});
+
+test('web booth permits only preset transforms from the production origin and never opens studio writes', async t => {
+  const origin = 'https://haesol-4cut.vercel.app';
+  const foreign = 'https://unrelated.example';
+  const { request, post, calls } = await serve(t, { cloud:true, key, dailyLimit:3 });
+  const action = 'booth&style=forest';
+  const preflight = url => request(action, { method:'OPTIONS', headers:{ origin:url, 'access-control-request-method':'POST' } });
+  const allowed = await preflight(origin);
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get('access-control-allow-origin'), origin);
+  assert.equal(allowed.headers.get('access-control-allow-methods'), 'POST');
+  assert.match(allowed.headers.get('access-control-allow-headers'), /X-Self-Request/);
+  const blocked = await preflight(foreign);
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.headers.get('access-control-allow-origin'), null);
+  for (const other of ['ai&kind=image','save','clear','naver','naver-photo'])
+    assert.equal((await post(other, png, { origin })).status, 403);
+  assert.equal((await post(action, png, { origin:foreign })).status, 403);
+  assert.equal((await post(action, png, { origin,'x-self-request':'' })).status, 403);
+  assert.equal((await post(action, png, { origin,...aiHeaders })).status, 400);
+  assert.equal((await post(action, png, { origin,'content-type':'application/octet-stream' })).status, 415);
+  for (const style of ['', 'constructor', 'unknown', 'forest&style=animal', 'animal&kind=frame'])
+    assert.equal((await post('booth&style=' + style, png, { origin })).status, 400);
+  assert.equal((await post(action, Buffer.from('invalid'), {origin})).status, 400);
+  assert.equal(calls.length, 0);
+  for (const style of ['forest', 'human', 'animal']) {
+    const response = await post('booth&style=' + style, png, { origin });
+    assert.equal(response.headers.get('access-control-allow-origin'), origin);
+    await checkPng(response);
+    assert.deepEqual(calls.at(-1), { booth:true, key, prompt:boothPrompts[style], image:png, kind:'image', mask:undefined });
+  }
+  assert.equal(new Set(calls.map(call => call.prompt)).size, 3);
+  assert.equal((await post('ai&kind=image', png, aiHeaders)).status, 429);
+  assert.equal(calls.length, 3);
+});
+
+test('booth transformations require the shared studio key and respect its unlimited setting', async t => {
+  const origin = 'https://haesol-4cut.vercel.app';
+  const action = 'booth&style=human';
+  const off = await serve(t, { cloud:true, dailyLimit:'unlimited' });
+  const result = await off.post(action, png, { origin });
+  assert.equal(result.status, 503);
+  assert.equal(result.headers.get('access-control-allow-origin'), origin);
+  const on = await serve(t, { cloud:true, key, dailyLimit:'unlimited', reserve:() => assert.fail('unlimited') });
+  await checkPng(await on.post(action, png, { origin }));
+  assert.equal(on.calls.length, 1);
 });
 
 test('AI checks request intent and prompt before reserving cloud quota and generating a four-window mask', async t => {
