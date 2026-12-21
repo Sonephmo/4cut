@@ -20,7 +20,7 @@ function FrameArt({ theme }: { theme: Theme }) {
         <span className="cover-collage" aria-hidden="true">
           <SamplePrint frameId="bh_bio_black"/>
           <SamplePrint frameId="bh_bio_pink"/>
-          <img src={asset("bio-plush.png")} alt=""/>
+          <img src={asset("mascots/cha-bio.png")} alt=""/>
         </span>
       </>;
     case "haesol":
@@ -31,7 +31,7 @@ function FrameArt({ theme }: { theme: Theme }) {
         <span>{haesol ? "해솔이 스티커로 꾸미기" : "차의카와 · AI 프레임"}</span>
         <span className="character-pair" aria-hidden="true">
           <SamplePrint frameId={haesol ? HAESOL_ID : CHIIKAWA_FRAME_ID}/>
-          <img alt="" src={asset(haesol ? "haesol-plush.png" : "chiikawa/card-character-left.png")}/>
+          <img alt="" src={asset(haesol ? "mascots/haesol.png" : "chiikawa/card-character-left.png")}/>
         </span>
       </>;
     }

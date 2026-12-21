@@ -155,7 +155,8 @@ button.showcase img, .print-pair, .character-pair, .mix { transition: scale .38s
 .cover-collage > img {
   position: absolute;
   width: min(58cqw, 101cqh);
-  bottom: -8%;
+  bottom: 0;
+  transform: translateY(24%);
   right: .9%;
   transform-origin: 50% 78%;
 }

@@ -1091,7 +1091,7 @@ export function App() {
             </div>}
 
             {guiding && <div className="guide">
-              <img src={asset(mode.theme === "bio" ? "bio-plush.png" : "haesol-plush.png")} alt=""/>
+              <img src={asset(mode.theme === "bio" ? "mascots/cha-bio.png" : "mascots/haesol.png")} alt=""/>
               <div>
                 <h2>총 <em>{shotTotal}장</em>을 촬영해요</h2>
                 <p>카메라를 보고 포즈를 잡아주세요.<br/>한 컷마다 {COUNTDOWN_SECONDS}초를 센 뒤 자동으로 찍어요.</p>
