@@ -50,7 +50,8 @@ test('screen the query, then request the correct page in order without caching o
   });
   assert.equal(page.more, true);
   assert.deepEqual(page.items.map(({ ticket, ...rest }) => rest), items);
-  assert.equal(page.items[1].ticket, '');
+  assert.ok(verifyNaverTicket(http.link, page.items[1].ticket, clientSecret));
+  assert.equal(verifyNaverTicket(http.link.replace('http:', 'https:'), page.items[1].ticket, clientSecret), false);
   assert.ok(!JSON.stringify(page).includes(clientSecret));
 });
 

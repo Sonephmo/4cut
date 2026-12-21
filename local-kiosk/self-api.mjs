@@ -147,7 +147,11 @@ export function createSelfApi({ store, password, hash = false, studioUrl = null,
         }
         if (!allowImport || !verifyNaverTicket(body.link, body.ticket, naver.clientSecret))
           return send(403, '사진을 불러오려면 다시 검색해 주세요.');
-        const { bytes, type } = await getPhoto(body.link);
+        // Some Naver News results still advertise HTTP. Keep the original
+        // search URL and ticket intact, but only ever request the TLS version.
+        const photo = new URL(body.link);
+        photo.protocol = 'https:';
+        const { bytes, type } = await getPhoto(photo.href);
         response.setHeader('Content-Type', type);
         response.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
         return response.end(bytes);

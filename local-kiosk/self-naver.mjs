@@ -25,7 +25,7 @@ function sign(link, expires, secret) {
 export function verifyNaverTicket(link, ticket, clientSecret) {
   const secret = credential(clientSecret);
   if (!secret || typeof ticket !== 'string' || !/^\d{13}\.[0-9a-f]{64}$/.test(ticket) ||
-      webURL(link)?.protocol !== 'https:') return false;
+      !webURL(link)) return false;
   const [expires, mac] = ticket.split('.');
   const now = Date.now();
   if (+expires <= now || +expires > now + lifetime) return false;
@@ -82,7 +82,7 @@ export function createNaverSearch({ clientId, clientSecret, fetchImpl = fetch } 
           preview?.protocol !== 'https:' || !preview.hostname.endsWith('.pstatic.net')) {
         throw new Error('NAVER_FAILED');
       }
-      const ticket = source.protocol === 'https:' ? expires + '.' + sign(link, expires, secret).toString('hex') : '';
+      const ticket = expires + '.' + sign(link, expires, secret).toString('hex');
       return { title, link, thumbnail, ticket };
     });
     return { items, more: page < lastPage && items.length === pageSize && data.total > start - 1 + items.length };

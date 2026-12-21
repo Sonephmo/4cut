@@ -253,6 +253,23 @@ test('Naver photo import binds the original URL and returns private uncached byt
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), jpeg);
 });
 
+test('HTTP search links keep their original signature and only fetch over HTTPS, without fallback', async t => {
+  const link = 'http://imgnews.naver.net/image/test.jpg?type=w680&src=abc%2Fdef';
+  const secure = link.replace('http:', 'https:');
+  const { post, photos } = await naverStudio(t, { SELF_NAVER_IMPORT: '1' }, {
+    fetchImpl: async url => Response.json(url.pathname.endsWith('/adult') ? { adult:'0' } :
+      { total:1, items:[{...naverItem, link}] }),
+    getPhoto: async () => { throw new Error('PHOTO_UNAVAILABLE'); },
+  });
+  const { items:[item] } = await naverJson(await post('naver', naverQuery));
+  assert.equal(item.link, link);
+  assert.ok(item.ticket);
+  await naverJson(await post('naver-photo', JSON.stringify({...item, link:secure})), 403);
+  assert.deepEqual(photos, []);
+  await naverJson(await post('naver-photo', JSON.stringify(item)), 502);
+  assert.deepEqual(photos, [secure]);
+});
+
 test('Naver endpoints reject cross-origin, missing intent, oversized and malformed requests before network use', async t => {
   const { request, post, queries, photos } = await naverStudio(t, { SELF_NAVER_IMPORT: '1' });
   for (const action of ['naver', 'naver-photo']) {
