@@ -28,6 +28,10 @@
 .ai-items .ai-asset {flex:none;width:clamp(60px,5.2vw,72px);aspect-ratio:1;border-radius:13px;overflow:hidden;position:relative;cursor:grab;
   background:#f2f5fa;box-shadow:0 0 0 1px inset #233e7010;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .ai-asset:active {cursor:grabbing}
+.ai-asset:has(img:not(.ai-loaded))::before {content:"";width:19px;height:19px;border:2px solid #d3def5;border-top-color:#4a6df0;border-radius:50%}
+@media (prefers-reduced-motion:no-preference) {
+  .ai-asset:has(img:not(.ai-loaded))::before {animation:se-spin .9s linear infinite}
+}
 .ai-asset img {object-fit:contain;position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
 .ai-asset[data-used=true] {outline:2px solid #254eff;outline-offset:1px}
 .ai-asset b {position:absolute;right:0;bottom:0;padding:2px 6px;border-radius:9px 0 0;background:#254eff;color:white;font-size:12px;line-height:16px}

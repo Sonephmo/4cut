@@ -171,14 +171,16 @@ export function AIComposer({layers,target,uploads,onUpload,generate}:Props) {
       <div className="ai-items" role="group" ref={tray} onScroll={measure} aria-label="AI에 넣을 에셋">
         {!items.length && <button className="ai-empty" type="button" onClick={()=>file.current?.click()}>
           <ImagePlus/>프레임에 놓지 않고 참고할 사진 추가</button>}
-        {items.map(asset=>{
+        {items.map((asset,position)=>{
           const index=asset.type==="reference" ? draft.references.indexOf(asset.src) : -1;
           return <button type="button" key={asset.id} className="ai-asset" data-kind={asset.type}
             data-used={index>=0} aria-label={asset.label+(asset.type==="local"?" 기기 전용":" 삽입")}
             onContextMenu={e=>e.preventDefault()} onPointerDown={e=>start(e,asset)}
             onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}
             onClick={e=>{if(e.detail===0)insert(asset);}}>
-            {asset.type==="text"? <><Type/><span>{asset.label}</span></>:<img alt="" src={asset.src} draggable={false}/>}
+            {asset.type==="text"? <><Type/><span>{asset.label}</span></>:<img alt="" src={asset.src} draggable={false}
+              loading={position<6?"eager":"lazy"} decoding="async"
+              onLoad={event=>event.currentTarget.classList.add("ai-loaded")}/>}
             {asset.type==="local" && <small><LockKeyhole/>기기 전용</small>}
             {asset.type==="original" && <small>원본</small>}
             {index>=0 && <b>{index+1}</b>}
