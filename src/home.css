@@ -156,7 +156,6 @@ button.showcase img, .print-pair, .character-pair, .mix { transition: scale .38s
   position: absolute;
   width: min(58cqw, 101cqh);
   bottom: 0;
-  transform: translateY(24%);
   right: .9%;
   transform-origin: 50% 78%;
 }

@@ -20,7 +20,7 @@ function FrameArt({ theme }: { theme: Theme }) {
         <span className="cover-collage" aria-hidden="true">
           <SamplePrint frameId="bh_bio_black"/>
           <SamplePrint frameId="bh_bio_pink"/>
-          <img src={asset("mascots/cha-bio.png")} alt=""/>
+          <img src={asset("mascots/cha-bio-hd.png")} alt=""/>
         </span>
       </>;
     case "haesol":
