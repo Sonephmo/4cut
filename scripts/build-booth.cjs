@@ -7,13 +7,25 @@ const site = path.join(root, "release", "web-booth");
 const output = path.join(site, "public");
 const studio = "https://haesol-self.vercel.app";
 
+const printServer = "https://iqazxifybeihtqbjxvkd.supabase.co";
+
 async function buildBooth() {
+  const keyFile = path.join(root, "release", "booth-anon.txt");
+  const anon = (process.env.BOOTH_PRINT_ANON_KEY || (fs.existsSync(keyFile) ? fs.readFileSync(keyFile,"utf8") : "")).trim();
+  if (anon) {
+    const claims = JSON.parse(Buffer.from(anon.split(".")[1], "base64url").toString());
+    if (claims.role !== "anon" || printServer !== "https://" + claims.ref + ".supabase.co")
+      throw Error("Expected the public print project anon key");
+  } else console.warn("No BOOTH_PRINT_ANON_KEY: download-only build.");
   const { build } = await import("vite");
   await build({
     root,
     mode: "booth",
     envFile: false,
-    define: { "import.meta.env.VITE_SELF_STUDIO_URL": JSON.stringify(studio + "/self/") },
+    define: {
+      "import.meta.env.BOOTH_PRINT_SERVER": JSON.stringify(printServer),
+      "import.meta.env.BOOTH_PRINT_ANON_KEY": JSON.stringify(anon),
+      "import.meta.env.VITE_SELF_STUDIO_URL": JSON.stringify(studio + "/self/") },
     build: { outDir: output, emptyOutDir: true, copyPublicDir: false },
   });
 
@@ -38,7 +50,7 @@ async function buildBooth() {
     ],
     headers: [{ source: "/(.*)", headers: [
       { key: "Permissions-Policy", value: "camera=(self), microphone=()" },
-      { key: "Content-Security-Policy", value: "default-src 'self'; img-src 'self' blob: data: " + studio + "; connect-src 'self' blob: http://127.0.0.1:18787 " + studio + "; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" },
+      { key: "Content-Security-Policy", value: "default-src 'self'; img-src 'self' blob: data: " + studio + "; connect-src 'self' blob: " + printServer + " " + studio + "; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" },
     ] }],
   };
   fs.writeFileSync(path.join(site, "vercel.json"), JSON.stringify(config, null, 2) + "\n");

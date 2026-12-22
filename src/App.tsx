@@ -1178,7 +1178,7 @@ export function App() {
                     ? "AI 변환하기를 누르면 고른 한 장만 fal.ai와 Google에 보내요. 완성된 사진은 PNG로 저장할 수 있어요."
                     : "고른 한 장은 AI 변환을 위해 외부 서비스로 전송돼요."
                   : "촬영이 끝나면 마음에 드는 4장을 골라주세요."}</p>
-                {isPublicBooth && !ai && <p>촬영한 사진은 이 기기에서만 처리해요. 완성한 네 컷은 PNG로 저장할 수 있어요.</p>}
+                {isPublicBooth && !ai && <p>사진은 기기에서 합성해요. 인쇄를 선택할 때만 완성 사진을 인쇄 서버로 보내요.</p>}
                 {cameraError && <p role="alert" className="errorText">{cameraError}</p>}
               </div>
             </div>}
