@@ -1,8 +1,19 @@
 import { BASIC_FRAME } from "../lib/composeCanvas";
 
 export const fonts = [
-  ["Pretendard Variable","프리텐다드"], ["Gowun Dodum","고운돋움"],
-  ["Animal Crossing Logo","화양연화"], ["Eulyoo1945","을유1945"],
+  // Drafts store the array index. Append new families without reordering.
+  ["Pretendard Variable","프리텐다드","기본"], ["Gowun Dodum","고운돋움","담백한 돋움"],
+  ["Animal Crossing Logo","화양연화","감성"], ["Eulyoo1945","을유1945","고전"],
+  ["BlackHanSans","검은고딕","포스터"],
+  ["Galmuri11","갈무리11","픽셀"],
+  ["Jua","주아","말랑한 간판"],
+  ["NanumBrushScript","나눔손글씨 붓","붓글씨"],
+  ["Gugi","구기","레트로 미래"],
+  ["Gaegu","개구","연필 낙서"],
+  ["SongMyung","송명","문학"],
+  ["KirangHaerang","기랑해랑","오린 종이"],
+  ["SingleDay","싱글데이","다이어리"],
+  ["BlackAndWhitePicture","흑백사진","빈티지 인쇄"],
 ] as const;
 export const colors = ["#1d4dfa","#ffffff","#181923","#ffc6da","#fe5465","#ffe371","#a5e6cd","#90d5ff","#bcabff"];
 export const stickers = ["/design-assets/mascots/haesol.png",

@@ -56,6 +56,7 @@ async function buildStudio() {
   });
 
   copy(path.join(root, "public/icon-192.svg"), "public/icon-192.svg");
+  copyFiles(path.join(entry, "fonts"), /-OFL\.txt$/, "public/font-licenses");
   copyFiles(path.join(assets, "self"), /\.(?:png|svg|webp|jpe?g)$/i, "public/design-assets/self");
   copyFiles(path.join(assets, "haesol"), /\.svg$/i, "public/design-assets/haesol");
   for (const file of ["mascots/haesol.png", "studio-sample.png", ...fonts]) {

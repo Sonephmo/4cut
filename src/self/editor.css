@@ -53,6 +53,13 @@
 .se-custom {background:conic-gradient(#ef4b64,#ffd34f,#50eab0,#638af6,#b24ee5,#ef4b64)}
 .se-custom input {opacity:0;cursor:pointer;position:absolute;inset:0;width:100%;height:100%}
 .se-actions,.se-fonts {grid-template-columns:repeat(2,minmax(0,1fr));margin:15px 0}
+.se-field+.se-palette {margin-top:14px}
+.se .se-fonts {grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:9px}
+.se .se-fonts button {min-width:0;padding:10px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.se-fonts span {display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:23px;line-height:1.48;letter-spacing:0}
+.se-fonts small {font-size:12px;font-weight:550;line-height:1.35;color:#525f78}
+.se-fonts [aria-pressed=true] small {color:inherit}
+@media(max-width:360px){.se .se-fonts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .se-actions button,.se-fonts button,.se-stickers button,.se-layers button {min-height:49px;background:#f4f6fb}
 .se-panel :is(.se-actions,.se-fonts,.se-layers) button[aria-pressed=true] {background:#eef3ff;color:#163ff2;box-shadow:0 0 0 1.5px inset #2853ff}
 .se .se-design-ai {margin-top:24px;min-height:54px;width:100%;font-size:16px;color:#2347d2;background:#eff3ff}

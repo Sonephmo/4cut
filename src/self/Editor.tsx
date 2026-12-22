@@ -9,6 +9,7 @@ import { AIComposer } from "./AIComposer";
 import { EditTarget, PhotoEffects, PhotoPreview, PhotoStrip } from "./PhotoTools";
 import { CameraCapture } from "./CameraCapture";
 import "./editor.css";
+import "./fonts.css";
 import "./composer.css";
 import { Selection } from "./Selection";
 import { NaverSearch } from "./NaverSearch";
@@ -304,9 +305,14 @@ export function Editor({onBack}:{onBack:()=>void}) {
       {chosen?.kind==="text" ? <>
         <input className="se-field" aria-label="글자 내용" value={chosen.value} placeholder="문구를 입력하세요" maxLength={60}
           onFocus={e=>e.target.select()} onChange={e=>patch({value:e.target.value},"text")}/>
-        <div className="se-fonts">{fonts.map(([family,name],i)=>
-          <button key={name} aria-pressed={i===chosen.font} onClick={()=>patch({font:i})} style={{fontFamily:family}}>{name}</button>)}</div>
         <Swatches value={chosen.color} onChange={color=>patch({color},"textColor")}/>
+        <div className="se-fonts" role="group" aria-label="글꼴 선택">{fonts.map(([family,name,style],i)=>
+          <button key={name} aria-label={name} aria-pressed={i===chosen.font} onClick={()=>patch({font:i})}>
+            <span aria-hidden="true" style={{fontFamily:'"'+family+'", "Pretendard Variable", sans-serif',fontWeight:i===0?850:400}}>
+              {chosen.value.trim() && chosen.value!=="새 글자"?chosen.value:"해솔네컷"}
+            </span>
+            <small>{name} · {style}</small>
+          </button>)}</div>
       </>:<p>글자를 추가하거나 프레임에서 문구를 눌러 편집해 보세요.</p>}
     </>;
     if(tab===3) return <>
