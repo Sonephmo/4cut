@@ -70,6 +70,12 @@ AI 프레임은 선택한 사진을 외부 fal 서비스에 전송합니다. 인
 
 Git으로 내려받은 프로젝트에서 `npm ci` 후 `npm run build:booth`를 실행하면 `release/web-booth`에 공개용 사이트가 생깁니다. 이 폴더에서 연결된 Vercel 프로젝트 이름이 `haesol-4cut`인지 확인하고 `npx vercel deploy --prod`로 배포합니다. 공개 빌드는 로컬 설정과 기기별 인화 예시를 제외하며 `/self/` 경로는 학생용 사이트로 연결합니다.
 
+## 홈 화면에 설치하기
+
+촬영용 [해솔네컷](https://haesol-4cut.vercel.app/)과 제작용 [셀프 프레임](https://haesol-self.vercel.app/self/)은 각각 설치할 수 있습니다. 갤럭시 탭에서는 Chrome으로 원하는 사이트를 열고 **더보기 → 설치 및 바로가기 만들기 → 설치**를 선택합니다. [Chrome 웹 앱 설치 안내](https://support.google.com/chrome/answer/9658361?hl=ko&co=GENIE.Platform%3DAndroid)
+
+처음에는 인터넷에 연결한 상태로 앱 파일을 내려받습니다. 이후 기본 촬영 화면과 편집기를 오프라인에서도 열 수 있습니다. 게시판 조회와 저장, 네이버 검색, 외부 AI 변환에는 인터넷 연결이 필요합니다. 서비스 워커는 빌드에 포함된 정적 파일만 저장합니다. 업데이트할 때는 작업을 저장한 뒤 해당 앱과 같은 사이트의 탭을 모두 닫고 다시 여세요.
+
 ## 별도 인쇄 서버를 쓰는 기존 웹 버전
 
 `npm run dev`로 개발 서버를 시작하고 `npm run build`로 웹 배포 파일을 만듭니다. 브라우저 카메라 권한이 필요합니다. 웹 인쇄는 [Supabase](supabase/README.md)와 [인쇄 앱](printer-app/README.md)을 사용합니다.

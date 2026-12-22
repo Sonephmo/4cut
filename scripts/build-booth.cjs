@@ -27,6 +27,7 @@ async function buildBooth() {
     fs.copyFileSync(path.join(root, file), destination);
   }
 
+  await require("./build-pwa.cjs")(output, false);
   const config = {
     framework: null,
     outputDirectory: "public",

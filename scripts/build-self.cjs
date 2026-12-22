@@ -77,6 +77,7 @@ async function buildStudio() {
   copy(path.join(modules, "pretendard/dist/LICENSE.txt"), "lib/pretendard-LICENSE.txt");
   copy(path.join(modules, "@vercel/blob/license.md"), "lib/vercel-blob-LICENSE.md");
 
+  await require("./build-pwa.cjs")(path.join(site, "public"), true);
   write("api/self.mjs", 'export { default } from "../lib/self-cloud.mjs";');
   write("package.json", {
     name: "haesol-self-studio", version: "1.0.0", private: true, type: "module",
