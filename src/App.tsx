@@ -1,3 +1,4 @@
+import { BoothPrint } from "./BoothPrint";
 import { Home } from "./Home";
 import { SelfLookup } from "./self/SelfLookup";
 import { AiPreview, FrameChoices, Icon, OrderPreview, Wordmark } from "./Booth";
@@ -1220,6 +1221,7 @@ export function App() {
                   <img className="booth-result" src={downloadUrl} alt="완성된 해솔네컷"/>
                   <p>처음으로 돌아가면 사진이 사라져요. 먼저 저장해 주세요.</p>
                   <div className="booth-save">
+                    <BoothPrint key={downloadUrl} url={downloadUrl}/>
                     {ai ? <button className="secondary" onClick={() => { setDownloadUrl(null); setStep("AC_SELECT"); }}>사진 선택</button>
                       : <button className="secondary" onClick={resetFlow}>처음으로</button>}
                     <a className="primary" download={`해솔네컷-${session?.uuid.slice(0, 8)}.png`} href={downloadUrl}>사진 저장</a>

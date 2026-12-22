@@ -38,7 +38,7 @@ async function buildBooth() {
     ],
     headers: [{ source: "/(.*)", headers: [
       { key: "Permissions-Policy", value: "camera=(self), microphone=()" },
-      { key: "Content-Security-Policy", value: "default-src 'self'; img-src 'self' blob: data: " + studio + "; connect-src 'self' blob: " + studio + "; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" },
+      { key: "Content-Security-Policy", value: "default-src 'self'; img-src 'self' blob: data: " + studio + "; connect-src 'self' blob: http://127.0.0.1:18787 " + studio + "; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" },
     ] }],
   };
   fs.writeFileSync(path.join(site, "vercel.json"), JSON.stringify(config, null, 2) + "\n");

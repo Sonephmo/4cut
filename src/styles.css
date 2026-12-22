@@ -258,7 +258,12 @@ h1, h2, strong { font-weight: 830; letter-spacing: -.055em; line-height: 1.22; }
   filter: drop-shadow(0 .4em 1em #1c33531c);
 }
 .booth-save { display: flex; gap: var(--space); }
-.booth-save > * { min-width: min(10em, 40vw); padding-inline: .85em; }
+.booth-save > button, .booth-save > a { min-width: min(9em, 27vw); padding-inline: .55em; font-size: min(1em, 3.7vw); }
+.print-dialog { margin:auto; width:min(92vw,24rem); max-height:90dvh; padding:1.4rem; border:0; border-radius:1.5rem; color:#19243a; text-align:center; }
+.print-dialog::backdrop { background:#10193488; }
+.print-dialog p { margin:1rem auto; line-height:1.55; word-break:keep-all; }
+.print-dialog button { display:block; width:100%; margin-top:.7rem; }
+.print-dialog select { padding:.7rem 1rem; font:inherit; border-radius:.7rem; }
 .booth-save a { display: grid; place-items: center; text-decoration: none; }
 .booth-save a:hover { background: #164eda; }
 .status-icon, .spinner { display: grid; place-items: center; width: 5em; aspect-ratio: 1; border-radius: 50%; }
