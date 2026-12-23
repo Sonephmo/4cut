@@ -8,6 +8,8 @@ import { editPhoto, type PhotoEffect } from "./cutout";
 import { AIComposer } from "./AIComposer";
 import { EditTarget, PhotoEffects, PhotoPreview, PhotoStrip } from "./PhotoTools";
 import { CameraCapture } from "./CameraCapture";
+import { Crop } from "lucide-react";
+import { PhotoCrop } from "./PhotoCrop";
 import "./editor.css";
 import "./fonts.css";
 import "./composer.css";
@@ -88,7 +90,7 @@ export function Editor({onBack}:{onBack:()=>void}) {
   const [busy,setBusy]=useState("");
   const [error,setError]=useState("");
   const [draftError,setDraftError]=useState(false);
-  const [modal,setModal]=useState<"preview"|"publish"|"saved"|"reset"|"camera"|null>(null);
+  const [modal,setModal]=useState<"preview"|"publish"|"saved"|"reset"|"camera"|"crop"|null>(null);
   const [title,setTitle]=useState("");
   const input=useRef<HTMLInputElement>(null);
   const controls=useRef<HTMLDivElement>(null);
@@ -290,7 +292,10 @@ export function Editor({onBack}:{onBack:()=>void}) {
       </div>
       {photos}
       {chosen?.kind==="image" ? <>
-        <button className="se-design-ai se-edit-photo" onClick={openImageAI}><Sparkles/>AI로 이미지 편집</button>
+        <div className="se-actions">
+          <button onClick={()=>setModal("crop")}><Crop/>사진 자르기</button>
+          <button onClick={openImageAI}><Sparkles/>AI로 이미지 편집</button>
+        </div>
         <h2>배경 제거</h2>
         <div className="se-actions">{(["person","plain"] as const).map(mode=>
           <button key={mode} onClick={()=>work("이 기기에서 배경을 지우고 있어요",async()=>{
@@ -377,6 +382,7 @@ export function Editor({onBack}:{onBack:()=>void}) {
       <div className="se-paper"><Paper design={design} onBoxes={setBoxes} onTouch={touch}/>
         {chosen && boxes[selected] && <Selection item={chosen} box={boxes[selected]} change={adjust} remove={remove}
           reorder={reorder} topmost={topmost} bottommost={bottommost}
+          crop={chosen.kind==="image" ? ()=>setModal("crop") : undefined}
           ai={chosen.kind==="image" ? openImageAI : undefined}/>}
       </div>
       <p aria-live="polite">{draftError ? "저장 공간이 부족해요. 이 창을 닫으면 작업이 사라져요."
@@ -413,6 +419,12 @@ export function Editor({onBack}:{onBack:()=>void}) {
       const files=Array.from(e.target.files || []);e.target.value="";
       if(files.length)void work("이미지를 불러오고 있어요",()=>addPhotos(files));
     }}/>
+    {modal==="crop" && chosen?.kind==="image" && <Modal title="사진 자르기" close={close}>
+      <PhotoCrop src={chosen.value} cancel={()=>setModal(null)} apply={(value,ratio)=>{
+        patch({value,size:Math.max(5,Math.round(chosen.size*ratio))});
+        setModal(null);
+      }}/>
+    </Modal>}
     {modal==="camera" && <CameraCapture close={()=>setModal(null)}
       add={value=>{setModal(null);void work("사진을 추가하고 있어요",()=>addPhotos([value]));}}/>}
     {searching && naver && <NaverSearch mode={naver} close={()=>setSearching(false)}

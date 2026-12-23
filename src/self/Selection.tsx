@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, FlipHorizontal2, RotateCw, RotateCwSquare, Sparkles
 import { BASIC_FRAME } from "../lib/composeCanvas";
 import type { Box, Layer, LayerMove } from "./art";
 import "./selection.css";
+import { Crop } from "lucide-react";
 
 type Props = {
   item: Layer;
@@ -13,6 +14,7 @@ type Props = {
   topmost: boolean;
   bottommost: boolean;
   ai?: () => void;
+  crop?: () => void;
 };
 type Point = { x: number; y: number };
 type Gesture = {
@@ -31,7 +33,7 @@ const rad = Math.PI / 180;
 const clamp = (n:number, min:number, max:number) => Math.min(max, Math.max(min,n));
 const angle = (n:number) => (Math.round(n) + 540) % 360 - 180;
 
-export function Selection({item,box,change,remove,ai,reorder,topmost,bottommost}:Props) {
+export function Selection({item,box,change,remove,ai,crop,reorder,topmost,bottommost}:Props) {
   const host = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [scene, setScene] = useState({w:0, h:0, x:0, y:0, scale:0});
@@ -91,7 +93,7 @@ export function Selection({item,box,change,remove,ai,reorder,topmost,bottommost}
   const top = above>=2 || (below>scene.h-54 && cy>=scene.h/2) ? Math.max(2,above) : Math.min(scene.h-54,below);
   const behind = (item.zIndex ?? 1)<0;
   const photoAction = behind ? "사진 앞으로 가져오기" : "사진 뒤로 보내기";
-  const half = Math.min(scene.w-4,8+44*(ai?6:5)+78)/2;
+  const half = Math.min(scene.w-4,8+44*(5+Number(!!ai)+Number(!!crop))+78)/2;
   const left = clamp(cx,half+2,scene.w-half-2) - half;
   const limit = item.kind==="text" ? 94 : 360;
 
@@ -160,6 +162,7 @@ export function Selection({item,box,change,remove,ai,reorder,topmost,bottommost}
       <div className="se-float" role="group" aria-label="선택한 요소 편집" style={{left,top,width:2*half}}>
         <button type="button" aria-label="오른쪽으로 90도 회전" title="90도 회전" onClick={()=>change({angle:angle(item.angle+90)})}><RotateCwSquare/></button>
         <button type="button" aria-label="좌우 반전" title="좌우 반전" aria-pressed={!!item.flip} onClick={()=>change({flip:!item.flip})}><FlipHorizontal2/></button>
+        {crop && <button type="button" aria-label="자르기" title="사진 자르기" onClick={crop}><Crop/></button>}
         {ai && <button type="button" className="se-spark" aria-label="AI로 편집" title="AI로 편집" onClick={ai}><Sparkles/></button>}
         <button type="button" aria-label="한 칸 위로" title="한 칸 위로" disabled={topmost} onClick={()=>reorder(1)}><ArrowUp/></button>
         <button type="button" aria-label="한 칸 아래로" title="한 칸 아래로" disabled={bottommost} onClick={()=>reorder(-1)}><ArrowDown/></button>
